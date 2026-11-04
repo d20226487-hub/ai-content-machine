@@ -1,7 +1,9 @@
 """Bulk-generation tables.
 
 Visibility:
-  * content_generator — only their own tables
+  * content_generator — their own tables + tables created by other content
+                        generators (read + edit); can only DELETE / trash their
+                        own. Managers' and admins' tables stay hidden from them.
   * manager           — sees all tables; read + edit; can only DELETE tables they own
   * admin             — sees all tables; full access (read + edit + delete on any)
 
@@ -59,6 +61,7 @@ from app.db.models import (
     StructureFormatRun,
     User,
 )
+from app.db.models.role import Role
 from app.db.session import get_db
 from app.schemas.bulk import (
     AutotoolEnableRequest,
@@ -204,11 +207,24 @@ def _role_name(actor: User) -> str:
     return (actor.role.name if actor.role else "") or ""
 
 
-def _can_access(actor: User, table: BulkTable, level: AccessLevel) -> bool:
+CONTENT_GENERATOR = "content_generator"
+
+
+def _can_access(
+    actor: User,
+    table: BulkTable,
+    level: AccessLevel,
+    creator_role: str | None = None,
+) -> bool:
     """Effective ACL for one table.
 
-    read/write: owner OR admin OR manager.
-    delete:     owner OR admin (managers may NOT delete tables they don't own).
+    read/write: owner OR admin OR manager, OR a content_generator on a table
+                created by another content_generator (``creator_role``).
+    delete:     owner OR admin (managers and content generators may NOT delete
+                tables they don't own).
+
+    ``creator_role`` is the table creator's role name; callers that can't
+    resolve it pass None, which simply denies the content-generator share.
     """
     if table.created_by_id == actor.id:
         return True
@@ -216,7 +232,42 @@ def _can_access(actor: User, table: BulkTable, level: AccessLevel) -> bool:
     if level == "delete":
         return role == "admin"
     # read or write
-    return role in {"admin", "manager"}
+    if role in {"admin", "manager"}:
+        return True
+    return role == CONTENT_GENERATOR and creator_role == CONTENT_GENERATOR
+
+
+async def _creator_role(db: AsyncSession, table: BulkTable) -> str | None:
+    """Role name of the table's creator (None when unknown/deleted)."""
+    if table.created_by_id is None:
+        return None
+    return (
+        await db.execute(
+            select(Role.name).join(User, User.role_id == Role.id).where(
+                User.id == table.created_by_id
+            )
+        )
+    ).scalar_one_or_none()
+
+
+def _visible_tables_clause(actor: User):
+    """SQL filter for the tables an actor may list / bulk-edit, or None for
+    "all". Mirrors `_can_access` read/write: content generators share tables
+    among themselves, never with managers' or admins' tables."""
+    role = _role_name(actor)
+    if role in {"admin", "manager"}:
+        return None
+    if role == CONTENT_GENERATOR:
+        cg_users = (
+            select(User.id)
+            .join(Role, User.role_id == Role.id)
+            .where(Role.name == CONTENT_GENERATOR)
+        )
+        return or_(
+            BulkTable.created_by_id == actor.id,
+            BulkTable.created_by_id.in_(cg_users),
+        )
+    return BulkTable.created_by_id == actor.id
 
 
 async def _get_table_or_404(
@@ -244,7 +295,16 @@ async def _get_table_or_404(
             selectinload(BulkTable.rows),
         )
     t = (await db.execute(stmt)).unique().scalar_one_or_none()
-    if t is None or not _can_access(actor, t, level):
+    if t is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    creator_role = None
+    if (
+        level != "delete"
+        and t.created_by_id != actor.id
+        and _role_name(actor) == CONTENT_GENERATOR
+    ):
+        creator_role = await _creator_role(db, t)
+    if not _can_access(actor, t, level, creator_role):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     return t
 
@@ -713,9 +773,6 @@ async def list_tables(
     actor: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TableListResponse:
-    role = _role_name(actor)
-    sees_all = role in {"admin", "manager"}
-
     base = (
         select(BulkTable)
         .where(BulkTable.deleted_at.is_(None))
@@ -724,9 +781,10 @@ async def list_tables(
     count_stmt = select(func.count(BulkTable.id)).where(
         BulkTable.deleted_at.is_(None)
     )
-    if not sees_all:
-        base = base.where(BulkTable.created_by_id == actor.id)
-        count_stmt = count_stmt.where(BulkTable.created_by_id == actor.id)
+    visible = _visible_tables_clause(actor)
+    if visible is not None:
+        base = base.where(visible)
+        count_stmt = count_stmt.where(visible)
 
     if folder_id is not None:
         if folder_id == 0:
@@ -903,15 +961,13 @@ async def bulk_move_tables(
     if payload.folder_id is not None:
         await _verify_folder(db, payload.folder_id)
 
-    role = _role_name(actor)
-    sees_all = role in {"admin", "manager"}
-
     stmt = select(BulkTable).where(
         BulkTable.id.in_(payload.table_ids),
         BulkTable.deleted_at.is_(None),
     )
-    if not sees_all:
-        stmt = stmt.where(BulkTable.created_by_id == actor.id)
+    visible = _visible_tables_clause(actor)
+    if visible is not None:
+        stmt = stmt.where(visible)
 
     rows = (await db.execute(stmt)).scalars().all()
     for t in rows:

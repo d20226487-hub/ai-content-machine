@@ -11,6 +11,7 @@ import { UserChip } from "@/components/UserChip";
 import { MoveToFolderModal } from "@/components/folders/MoveToFolderModal";
 import { ApiError } from "@/lib/api";
 import type { GdocsImportRun } from "@/lib/gdocsImport";
+import { useAuth } from "@/lib/auth-context";
 import { useT } from "@/lib/i18n-context";
 import {
   bulkMoveTables,
@@ -33,6 +34,11 @@ export default function LibraryPage() {
   const router = useRouter();
   const sp = useSearchParams();
   const { t } = useT();
+  const { user } = useAuth();
+  // Only the owner or an admin may delete a table (server rule); others can
+  // still open and edit shared tables, so just hide the button for them.
+  const canDelete = (tab: { created_by_id: number | null }) =>
+    user?.role?.name === "admin" || (user != null && tab.created_by_id === user.id);
 
   const folder = sp.get("folder") ? Number(sp.get("folder")) : null;
   const q = sp.get("q") ?? "";
@@ -680,12 +686,14 @@ export default function LibraryPage() {
                     noFolderLabel={t("library.movePickerNoFolder")}
                     onMove={(fid) => void onMoveToFolder(tab, fid)}
                   />
-                  <button
-                    onClick={() => void onDelete(tab)}
-                    className="font-medium text-red-600 hover:underline dark:text-red-400"
-                  >
-                    {t("common.delete")}
-                  </button>
+                  {canDelete(tab) && (
+                    <button
+                      onClick={() => void onDelete(tab)}
+                      className="font-medium text-red-600 hover:underline dark:text-red-400"
+                    >
+                      {t("common.delete")}
+                    </button>
+                  )}
                 </div>
               </li>
               );

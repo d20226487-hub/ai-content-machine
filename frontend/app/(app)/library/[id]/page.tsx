@@ -17,6 +17,7 @@ import { GdocsSlugAuditPanel } from "@/components/GdocsSlugAuditPanel";
 import { TableCostPanel } from "@/components/TableCostPanel";
 import { GdocsStructurePanel } from "@/components/GdocsStructurePanel";
 import { UpdateTableModal } from "@/components/UpdateTableModal";
+import { useAuth } from "@/lib/auth-context";
 import { useT } from "@/lib/i18n-context";
 import {
   deleteTable,
@@ -36,6 +37,7 @@ export default function LibraryTablePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { t } = useT();
+  const { user } = useAuth();
   const id = Number(params.id);
 
   const [table, setTable] = useState<BulkTable | null>(null);
@@ -294,12 +296,16 @@ export default function LibraryTablePage() {
           >
             {t("common.duplicate")}
           </button>
-          <button
-            onClick={onDelete}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-neutral-700 dark:text-red-400 dark:hover:bg-red-950/40"
-          >
-            {t("common.delete")}
-          </button>
+          {/* Owner or admin only (server rule) — shared tables stay editable. */}
+          {(user?.role?.name === "admin" ||
+            (user != null && table.created_by_id === user.id)) && (
+            <button
+              onClick={onDelete}
+              className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-neutral-700 dark:text-red-400 dark:hover:bg-red-950/40"
+            >
+              {t("common.delete")}
+            </button>
+          )}
         </div>
       </div>
 
