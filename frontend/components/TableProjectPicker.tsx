@@ -25,7 +25,7 @@ export function TableProjectPicker({
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const wrapRef = useRef<HTMLSpanElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -55,7 +55,7 @@ export function TableProjectPicker({
   }
 
   return (
-    <span ref={wrapRef} className="relative inline-flex items-center" data-testid="table-project">
+    <div ref={wrapRef} className="relative inline-flex items-center" data-testid="table-project">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -81,6 +81,6 @@ export function TableProjectPicker({
           {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
         </div>
       )}
-    </span>
+    </div>
   );
 }

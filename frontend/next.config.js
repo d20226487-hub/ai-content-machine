@@ -11,6 +11,11 @@ const nextConfig = {
   // MB instead of the full ~600 MB node_modules. Read by `next build`; ignored
   // by `next dev`, so this has no effect on the local dev workflow.
   output: "standalone",
+  // A second dev server (the Claude preview on :3011, `npm run dev:preview`)
+  // must not share .next with the main one on :3010 — two `next dev`
+  // processes rebuilding into the same folder delete each other's files
+  // (ENOENT .next/server/...). The preview sets NEXT_DIST_DIR=.next-preview.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
 };
 
 module.exports = nextConfig;

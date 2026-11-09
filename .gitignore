@@ -22,6 +22,7 @@ venv/
 # Node / Next
 node_modules/
 .next/
+.next-preview/
 out/
 dist/
 build/

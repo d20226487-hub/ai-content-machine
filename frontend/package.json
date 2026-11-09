@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "cross-env NODE_OPTIONS=--max-old-space-size=6144 next dev -p 3010",
-    "dev:preview": "cross-env NODE_OPTIONS=--max-old-space-size=6144 next dev -p 3011",
+    "dev:preview": "cross-env NEXT_DIST_DIR=.next-preview NODE_OPTIONS=--max-old-space-size=6144 next dev -p 3011",
     "dev:docker": "cross-env NODE_OPTIONS=--max-old-space-size=6144 next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
     "start": "next start -p 3010",

@@ -310,7 +310,7 @@ export default function LibraryTablePage() {
         </div>
       </div>
 
-      <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
+      <div className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
         {t("libraryTable.tableMeta", { cols: table.columns.length, rows: table.total_row_count })}
         {table.created_by_name && (
           <>
@@ -338,7 +338,7 @@ export default function LibraryTablePage() {
             })
           }
         />
-      </p>
+      </div>
 
       <TableCostPanel tableId={table.id} />
 
