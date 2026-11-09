@@ -2,6 +2,9 @@
 
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
 
+import { ProjectField } from "@/components/ProjectField";
+import type { ProjectValue } from "@/components/ProjectCombobox";
+
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Modal } from "@/components/Modal";
 import { useT } from "@/lib/i18n-context";
@@ -57,6 +60,9 @@ export function ImportCsvModal({ onClose, onImported, defaultFolderId }: Props) 
   const [previewText, setPreviewText] = useState("");
   const [delimiter, setDelimiter] = useState(",");
   const [hasHeader, setHasHeader] = useState(true);
+  // Required: every imported table belongs to a project (all files share it).
+  const [project, setProject] = useState<ProjectValue | null>(null);
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -80,7 +86,9 @@ export function ImportCsvModal({ onClose, onImported, defaultFolderId }: Props) 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (files.length === 0) return;
+    setTried(true);
     if (single && !name.trim()) return;
+    if (!project) return;
 
     setBusy(true);
     setError(null);
@@ -98,6 +106,7 @@ export function ImportCsvModal({ onClose, onImported, defaultFolderId }: Props) 
           delimiter,
           has_header: hasHeader,
           folder_id: defaultFolderId ?? null,
+          project_id: project.id,
         });
         created.push(table);
       } catch (err) {
@@ -205,6 +214,8 @@ export function ImportCsvModal({ onClose, onImported, defaultFolderId }: Props) 
             />
           </label>
         )}
+
+        <ProjectField value={project} onChange={setProject} showError={tried} />
 
         {files.length > 1 && (
           <div className="text-sm">

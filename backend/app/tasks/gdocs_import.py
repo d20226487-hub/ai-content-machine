@@ -462,6 +462,7 @@ async def _execute(db: AsyncSession, run_id: int) -> None:
         name=run.table_name,
         created_by_id=run.created_by_id,
         folder_id=run.target_folder_id,
+        project_id=run.target_project_id,
         description="Imported from Google Docs",
         gdocs_structure=site_structure or None,
     )

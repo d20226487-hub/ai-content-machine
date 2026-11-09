@@ -72,6 +72,14 @@ class BulkTable(Base, TimestampMixin):
         nullable=True,
         index=True,
     )
+    # The project this table belongs to (migration 0072). Required when a
+    # table is created; NULL for tables that predate projects or whose
+    # project was deleted ("Без проекта").
+    project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     # NULL = active. Non-NULL = trashed (soft-deleted). All "normal" endpoints
     # filter `deleted_at IS NULL`; the /library/trash surface is the only
     # place trashed rows are reachable.

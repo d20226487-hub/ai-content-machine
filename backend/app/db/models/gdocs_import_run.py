@@ -40,6 +40,8 @@ class GdocsImportRun(Base):
     # Where to file the resulting table (NULL = root). Plain int, no FK — a
     # folder delete shouldn't cascade away run history.
     target_folder_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Project the built table goes into (migration 0072).
+    target_project_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # 'single' | 'multi' — decided from the distinct domain count at build time.
     # NULL until the run reaches the build step.

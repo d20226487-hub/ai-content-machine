@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { GdocsImportModal } from "@/components/GdocsImportModal";
 import { ImportCsvModal } from "@/components/ImportCsvModal";
+import { NewTableModal } from "@/components/NewTableModal";
 import { UserChip } from "@/components/UserChip";
 import { MoveToFolderModal } from "@/components/folders/MoveToFolderModal";
 import { ApiError } from "@/lib/api";
@@ -16,7 +17,6 @@ import { useT } from "@/lib/i18n-context";
 import {
   bulkMoveTables,
   createFolder,
-  createTable,
   deleteFolder,
   deleteTable,
   duplicateTable,
@@ -261,18 +261,11 @@ export default function LibraryPage() {
     }
   }
 
-  async function onCreateTable() {
-    const name = window.prompt(t("library.newTablePrompt"));
-    if (!name?.trim()) return;
-    try {
-      const table = await createTable({
-        name: name.trim(),
-        folder_id: folder,
-      });
-      router.push(`/library/${table.id}`);
-    } catch (e) {
-      setError(e);
-    }
+  // "New table" now asks for a project as well as a name, so it's a modal
+  // rather than a window.prompt.
+  const [newTableOpen, setNewTableOpen] = useState(false);
+  function onCreateTable() {
+    setNewTableOpen(true);
   }
 
   async function onDuplicate(id: number) {
@@ -638,6 +631,20 @@ export default function LibraryPage() {
                         time: new Date(tab.updated_at).toLocaleString(),
                       })}
                     </p>
+                    <p className="mt-1 text-xs">
+                      {tab.project_name ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-neutral-300 px-2 py-0.5 text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">
+                          {tab.project_name}
+                          {tab.project_is_test && (
+                            <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                              {t("projects.testLabel")}
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-neutral-400 dark:text-neutral-500">{t("projects.none")}</span>
+                      )}
+                    </p>
                     {folder === null && tab.folder_id && folderById.has(tab.folder_id) && (
                       <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                         {t("library.inFolder")}{" "}
@@ -748,6 +755,14 @@ export default function LibraryPage() {
           </div>
         )}
       </section>
+
+      {newTableOpen && (
+        <NewTableModal
+          folderId={folder}
+          onClose={() => setNewTableOpen(false)}
+          onCreated={(table) => router.push(`/library/${table.id}`)}
+        />
+      )}
 
       {showImport && (
         <ImportCsvModal

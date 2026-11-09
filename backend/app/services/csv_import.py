@@ -62,6 +62,7 @@ async def build_table_from_csv(
     has_header: bool = True,
     folder_id: int | None = None,
     created_by_id: int | None = None,
+    project_id: int | None = None,
 ) -> BulkTable:
     """Parse ``raw`` CSV bytes and create a bulk table (+ columns, rows, cells).
 
@@ -91,7 +92,9 @@ async def build_table_from_csv(
         headers = [f"Column {i + 1}" for i in range(col_count)]
         data_rows = rows
 
-    t = BulkTable(name=name, created_by_id=created_by_id, folder_id=folder_id)
+    t = BulkTable(
+        name=name, created_by_id=created_by_id, folder_id=folder_id, project_id=project_id
+    )
     db.add(t)
     await db.flush()
 

@@ -50,6 +50,8 @@ export async function importGdocs(args: {
   file: File;
   name: string;
   folderId?: number | null;
+  /** Required — the built table goes into this project. */
+  projectId: number;
   /** Optional AI override. Omit both to use the workspace default provider. */
   providerCode?: string | null;
   model?: string | null;
@@ -58,6 +60,7 @@ export async function importGdocs(args: {
   form.append("file", args.file);
   form.append("name", args.name);
   if (args.folderId != null) form.append("folder_id", String(args.folderId));
+  form.append("project_id", String(args.projectId));
   if (args.providerCode) form.append("provider_code", args.providerCode);
   if (args.model) form.append("model", args.model);
 

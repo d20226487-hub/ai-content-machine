@@ -15,6 +15,7 @@ import { BulkTableTools } from "@/components/BulkTableTools";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { GdocsSlugAuditPanel } from "@/components/GdocsSlugAuditPanel";
 import { TableCostPanel } from "@/components/TableCostPanel";
+import { TableProjectPicker } from "@/components/TableProjectPicker";
 import { GdocsStructurePanel } from "@/components/GdocsStructurePanel";
 import { UpdateTableModal } from "@/components/UpdateTableModal";
 import { useAuth } from "@/lib/auth-context";
@@ -319,6 +320,24 @@ export default function LibraryTablePage() {
             </span>
           </>
         )}
+        <span className="mx-1.5">·</span>
+        {t("projects.field")}:{" "}
+        <TableProjectPicker
+          tableId={table.id}
+          project={
+            table.project_id != null && table.project_name
+              ? { id: table.project_id, name: table.project_name, is_test: table.project_is_test }
+              : null
+          }
+          onChanged={(p) =>
+            setTable({
+              ...table,
+              project_id: p.id,
+              project_name: p.name,
+              project_is_test: !!p.is_test,
+            })
+          }
+        />
       </p>
 
       <TableCostPanel tableId={table.id} />

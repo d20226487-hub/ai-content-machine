@@ -37,7 +37,8 @@ const NAV: NavItem[] = [
   { href: "/users", labelKey: "nav.users", roles: ["admin", "manager"] },
   { href: "/stats", labelKey: "nav.stats", roles: ["admin", "manager"] },
   { href: "/errors", labelKey: "nav.errors", roles: ["admin", "manager"] },
-  { href: "/settings", labelKey: "nav.settings", roles: ["admin"] },
+  // Managers see Settings with only the Projects tab.
+  { href: "/settings", labelKey: "nav.settings", roles: ["admin", "manager"] },
   { href: "/docs", labelKey: "nav.docs" },
 ];
 

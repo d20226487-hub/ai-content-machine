@@ -15,6 +15,7 @@ from app.db.models.cell_share_link import CellShareLink
 from app.db.models.csv_export import CsvExportBlob, CsvExportJob
 from app.db.models.domain import Domain
 from app.db.models.domain_cache import DomainCacheRun, DomainCacheRunItem
+from app.db.models.project import Project
 from app.db.models.domain_folder import DomainFolder
 from app.db.models.error_log import AppSetting, ErrorLog
 from app.db.models.find_replace_run import FindReplaceRun
@@ -44,6 +45,7 @@ from app.db.models.usage_event import UsageEvent
 from app.db.models.user import User
 
 __all__ = [
+    "Project",
     "AiHelperCell",
     "AiHelperRun",
     "AppSetting",

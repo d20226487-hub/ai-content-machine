@@ -7,6 +7,7 @@ import { AutotoolConfigCard } from "@/components/AutotoolConfigCard";
 import { BackupCard } from "@/components/BackupCard";
 import { CustomCmsDefaultsCard } from "@/components/CustomCmsDefaultsCard";
 import { FilmsDefaultsCard } from "@/components/FilmsDefaultsCard";
+import { ProjectsCard } from "@/components/ProjectsCard";
 import { BrainCard } from "@/components/BrainCard";
 import { GenerationDefaultsCard } from "@/components/GenerationDefaultsCard";
 import { PricingCard } from "@/components/PricingCard";
@@ -27,7 +28,8 @@ type TabKey =
   | "pricing"
   | "backups"
   | "trash"
-  | "brain";
+  | "brain"
+  | "projects";
 
 const TABS: { key: TabKey; labelKey: TranslationKey }[] = [
   { key: "providers", labelKey: "settings.tab.providers" },
@@ -38,7 +40,11 @@ const TABS: { key: TabKey; labelKey: TranslationKey }[] = [
   { key: "backups", labelKey: "settings.tab.backups" },
   { key: "trash", labelKey: "settings.tab.trash" },
   { key: "brain", labelKey: "settings.tab.brain" },
+  { key: "projects", labelKey: "settings.tab.projects" },
 ];
+
+// SEO managers manage projects but nothing else in Settings.
+const MANAGER_TABS: readonly TabKey[] = ["projects"];
 
 function isTabKey(v: string | null): v is TabKey {
   return !!v && TABS.some((t) => t.key === v);
@@ -50,6 +56,7 @@ export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
   const { t } = useT();
 
+  const isAdmin = user?.role.name === "admin";
   const initialTab = useMemo<TabKey>(() => {
     const v = sp.get("tab");
     return isTabKey(v) ? v : "providers";
@@ -60,10 +67,17 @@ export default function SettingsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authLoading && user && user.role.name !== "admin") {
+    if (!authLoading && user && !["admin", "manager"].includes(user.role.name)) {
       router.replace("/dashboard");
     }
   }, [user, authLoading, router]);
+
+  // A manager only has the Projects tab — land there whatever the URL says.
+  useEffect(() => {
+    if (user?.role.name === "manager" && !MANAGER_TABS.includes(tab)) {
+      setTab("projects");
+    }
+  }, [user, tab]);
 
   useEffect(() => {
     if (!user || user.role.name !== "admin") return;
@@ -107,7 +121,7 @@ export default function SettingsPage() {
           className="-mb-px flex flex-wrap gap-x-6 gap-y-1"
           aria-label={t("settings.tabsAria")}
         >
-          {TABS.map((tabDef) => {
+          {TABS.filter((tabDef) => isAdmin || MANAGER_TABS.includes(tabDef.key)).map((tabDef) => {
             const active = tab === tabDef.key;
             return (
               <button
@@ -137,7 +151,7 @@ export default function SettingsPage() {
       )}
 
       <div className="mt-8">
-        {tab === "providers" && (
+        {isAdmin && tab === "providers" && (
           <>
             {!providers && !loadError && (
               <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -158,19 +172,20 @@ export default function SettingsPage() {
           </>
         )}
 
-        {tab === "generation" && <GenerationDefaultsCard />}
-        {tab === "publishing" && (
+        {isAdmin && tab === "generation" && <GenerationDefaultsCard />}
+        {isAdmin && tab === "publishing" && (
           <div className="flex flex-col gap-6">
             <PublishDefaultsCard />
             <CustomCmsDefaultsCard />
             <FilmsDefaultsCard />
           </div>
         )}
-        {tab === "autotool" && <AutotoolConfigCard />}
-        {tab === "pricing" && <PricingCard />}
-        {tab === "backups" && <BackupCard />}
-        {tab === "trash" && <TrashRetentionCard />}
-        {tab === "brain" && <BrainCard />}
+        {isAdmin && tab === "autotool" && <AutotoolConfigCard />}
+        {isAdmin && tab === "pricing" && <PricingCard />}
+        {isAdmin && tab === "backups" && <BackupCard />}
+        {isAdmin && tab === "trash" && <TrashRetentionCard />}
+        {isAdmin && tab === "brain" && <BrainCard />}
+        {tab === "projects" && <ProjectsCard />}
       </div>
     </main>
   );

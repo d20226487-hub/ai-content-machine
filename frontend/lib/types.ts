@@ -255,6 +255,10 @@ export interface BulkTableListItem {
   name: string;
   description: string | null;
   folder_id: number | null;
+  /** Project the table belongs to; null = "no project" (older tables). */
+  project_id: number | null;
+  project_name: string | null;
+  project_is_test: boolean;
   created_by_id: number | null;
   created_by_name: string | null;
   created_at: string;
@@ -289,6 +293,10 @@ export interface BulkTable {
   name: string;
   description: string | null;
   folder_id: number | null;
+  /** Project the table belongs to; null = "no project" (older tables). */
+  project_id: number | null;
+  project_name: string | null;
+  project_is_test: boolean;
   created_by_id: number | null;
   created_by_name: string | null;
   created_at: string;

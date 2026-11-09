@@ -263,6 +263,10 @@ class TableListItem(BaseModel):
     name: str
     description: str | None
     folder_id: int | None = None
+    # Project the table belongs to (migration 0072); null = "no project".
+    project_id: int | None = None
+    project_name: str | None = None
+    project_is_test: bool = False
     created_by_id: int | None
     created_by_name: str | None = None
     created_at: datetime
@@ -289,6 +293,10 @@ class TableRead(BaseModel):
     name: str
     description: str | None
     folder_id: int | None = None
+    # Project the table belongs to (migration 0072); null = "no project".
+    project_id: int | None = None
+    project_name: str | None = None
+    project_is_test: bool = False
     created_by_id: int | None
     created_by_name: str | None = None
     created_at: datetime
@@ -382,6 +390,8 @@ class TableCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=500)
     folder_id: int | None = None
+    # Required in practice — the API rejects a new table without a project.
+    project_id: int | None = None
     # If provided, table is initialized with these column names (all 'input').
     initial_columns: list[str] = Field(default_factory=list)
     # Optional: number of empty rows to create up front. Default = 5.
@@ -393,6 +403,8 @@ class TableUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=500)
     # null clears the folder; omit the field to leave folder unchanged.
     folder_id: int | None = None
+    # Move the table to another project; omit to leave it unchanged.
+    project_id: int | None = None
 
 
 class TableBulkMove(BaseModel):

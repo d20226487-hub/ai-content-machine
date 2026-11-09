@@ -23,8 +23,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Integer, and_, func, select
+from sqlalchemy import Integer, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.db.models import (
     AutotoolRun,
@@ -32,6 +33,7 @@ from app.db.models import (
     BulkGenerationRun,
     BulkTable,
     Domain,
+    Project,
     PublishJob,
     UsageEvent,
     User,
@@ -50,6 +52,40 @@ _MONTH_CHOICES = 24  # months offered in the month-filter dropdown
 _MAX_BREAKDOWN_ROWS = 100
 # Runs in these states didn't produce a completed batch → excluded from counts.
 _DEAD_RUN_STATES = ("failed", "cancelled")
+
+
+# ---------- projects ----------
+#
+# A project is attributed through the TABLE each event belongs to (its current
+# project). Each source reaches its table differently: generation and Autotool
+# runs carry ``table_id``; Custom CMS publish jobs and usage events carry it in
+# ``source_ref``. Events without a table (single generations, single publishes)
+# have no project.
+
+def _ref_table_id(source_ref):
+    """``source_ref->>'table_id'`` as an int, or NULL when it isn't a plain
+    number. A bare ``::int`` cast would make Postgres fail the WHOLE stats
+    request on a single malformed value; this way such a row just has no
+    table (and so no project)."""
+    raw = source_ref["table_id"].astext
+    return case((raw.op("~")(r"^[0-9]+$"), raw.cast(Integer)), else_=None)
+
+
+_PT = aliased(BulkTable, name="proj_table")
+_GEN_T = BulkGenerationRun.table_id
+_PUB_T = _ref_table_id(PublishJob.source_ref)
+_AUTO_T = AutotoolRun.table_id
+_SPEND_T = _ref_table_id(UsageEvent.source_ref)
+
+
+def _project_scope(q, table_key, project_id: int | None, join: bool = False):
+    """Join the event's table when filtering or grouping by project."""
+    if project_id is None and not join:
+        return q
+    q = q.join(_PT, _PT.id == table_key, isouter=True)
+    if project_id is not None:
+        q = q.where(_PT.project_id == project_id)
+    return q
 
 
 # ---------- time window ----------
@@ -102,7 +138,7 @@ def _posted_cond(only_content: bool):
 
 async def _overview(
     db: AsyncSession, start, end, user_id: int | None, domain_id: int | None,
-    only_content: bool = False,
+    only_content: bool = False, project_id: int | None = None,
 ) -> tuple[list[MonthStat], StatMetrics]:
     dom = domain_id is not None
     gen: dict[str, tuple] = {}
@@ -123,6 +159,7 @@ async def _overview(
         )
         if user_id is not None:
             q = q.where(BulkGenerationRun.created_by_id == user_id)
+        q = _project_scope(q, _GEN_T, project_id)
         for m, runs, cells, failed in (await db.execute(q.group_by(me))).all():
             gen[m] = (int(runs), int(cells), int(failed))
 
@@ -142,6 +179,7 @@ async def _overview(
         q = q.where(PublishJob.created_by_id == user_id)
     if domain_id is not None:
         q = q.where(PublishJob.domain_id == domain_id)
+    q = _project_scope(q, _PUB_T, project_id)
     for m, cms, posted, failed in (await db.execute(q.group_by(me, Domain.cms_type))).all():
         row = pub.setdefault(m, [0, 0])
         if cms == "custom":
@@ -162,6 +200,7 @@ async def _overview(
         )
         if user_id is not None:
             q = q.where(AutotoolRun.created_by_id == user_id)
+        q = _project_scope(q, _AUTO_T, project_id)
         for m, sent, failed in (await db.execute(q.group_by(me))).all():
             auto[m] = (int(sent), int(failed))
 
@@ -183,6 +222,7 @@ async def _overview(
         )
         if user_id is not None:
             q = q.where(UsageEvent.user_id == user_id)
+        q = _project_scope(q, _SPEND_T, project_id)
         for m, cost, tok in (await db.execute(q.group_by(me))).all():
             spend[m] = (float(cost), int(tok))
 
@@ -266,7 +306,7 @@ def _rows(acc: dict, dom: bool, labeler, prefix: str, *, gen=True, spend=True,
     return out
 
 
-async def _gen_group(db, col, start, end, user_id):
+async def _gen_group(db, col, start, end, user_id, project_id=None, join=False):
     q = _bounded(
         select(
             col.label("k"),
@@ -278,10 +318,12 @@ async def _gen_group(db, col, start, end, user_id):
     )
     if user_id is not None:
         q = q.where(BulkGenerationRun.created_by_id == user_id)
+    q = _project_scope(q, _GEN_T, project_id, join)
     return (await db.execute(q.group_by(col))).all()
 
 
-async def _pub_group(db, col, start, end, user_id, domain_id, only_content=False):
+async def _pub_group(db, col, start, end, user_id, domain_id, only_content=False,
+                     project_id=None, join=False):
     q = _bounded(
         select(
             col.label("k"),
@@ -297,10 +339,11 @@ async def _pub_group(db, col, start, end, user_id, domain_id, only_content=False
         q = q.where(PublishJob.created_by_id == user_id)
     if domain_id is not None:
         q = q.where(PublishJob.domain_id == domain_id)
+    q = _project_scope(q, _PUB_T, project_id, join)
     return (await db.execute(q.group_by(col, Domain.cms_type))).all()
 
 
-async def _auto_group(db, col, start, end, user_id):
+async def _auto_group(db, col, start, end, user_id, project_id=None, join=False):
     q = _bounded(
         select(
             col.label("k"),
@@ -313,10 +356,11 @@ async def _auto_group(db, col, start, end, user_id):
     )
     if user_id is not None:
         q = q.where(AutotoolRun.created_by_id == user_id)
+    q = _project_scope(q, _AUTO_T, project_id, join)
     return (await db.execute(q.group_by(col))).all()
 
 
-async def _spend_group(db, col, start, end, user_id):
+async def _spend_group(db, col, start, end, user_id, project_id=None, join=False):
     q = _bounded(
         select(
             col.label("k"),
@@ -333,13 +377,15 @@ async def _spend_group(db, col, start, end, user_id):
     )
     if user_id is not None:
         q = q.where(UsageEvent.user_id == user_id)
+    q = _project_scope(q, _SPEND_T, project_id, join)
     return (await db.execute(q.group_by(col))).all()
 
 
 async def _breakdown(
     db: AsyncSession, start, end, user_id, domain_id, group_by: str,
-    only_content: bool = False,
+    only_content: bool = False, project_id: int | None = None,
 ) -> list[BreakdownRow]:
+    P = {"project_id": project_id}
     dom = domain_id is not None
     acc: dict = {}
 
@@ -349,21 +395,21 @@ async def _breakdown(
     if group_by == "user":
         if not dom:
             for k, runs, cells, failed in await _gen_group(
-                db, BulkGenerationRun.created_by_id, start, end, user_id
+                db, BulkGenerationRun.created_by_id, start, end, user_id, **P
             ):
                 r = b(k); r[0] += int(runs); r[1] += int(cells); r[2] += int(failed)
         for k, cms, posted, failed in await _pub_group(
-            db, PublishJob.created_by_id, start, end, user_id, domain_id, only_content
+            db, PublishJob.created_by_id, start, end, user_id, domain_id, only_content, **P
         ):
             if cms == "custom":
                 r = b(k); r[3] += int(posted); r[4] += int(failed)
         if not dom:
             for k, sent, failed in await _auto_group(
-                db, AutotoolRun.created_by_id, start, end, user_id
+                db, AutotoolRun.created_by_id, start, end, user_id, **P
             ):
                 r = b(k); r[5] += int(sent); r[6] += int(failed)
             for k, cost, tok in await _spend_group(
-                db, UsageEvent.user_id, start, end, user_id
+                db, UsageEvent.user_id, start, end, user_id, **P
             ):
                 r = b(k); r[7] += float(cost); r[8] += int(tok)
         names = await _user_labels(db, [k for k in acc if k is not None])
@@ -372,24 +418,44 @@ async def _breakdown(
     if group_by == "table":
         if not dom:
             for k, runs, cells, failed in await _gen_group(
-                db, BulkGenerationRun.table_id, start, end, user_id
+                db, BulkGenerationRun.table_id, start, end, user_id, **P
             ):
                 r = b(k); r[0] += int(runs); r[1] += int(cells); r[2] += int(failed)
             for k, sent, failed in await _auto_group(
-                db, AutotoolRun.table_id, start, end, user_id
+                db, AutotoolRun.table_id, start, end, user_id, **P
             ):
                 r = b(k); r[5] += int(sent); r[6] += int(failed)
-            tcol = UsageEvent.source_ref["table_id"].astext.cast(Integer)
-            for k, cost, tok in await _spend_group(db, tcol, start, end, user_id):
+            tcol = _SPEND_T
+            for k, cost, tok in await _spend_group(db, tcol, start, end, user_id, **P):
                 r = b(k); r[7] += float(cost); r[8] += int(tok)
         names = await _table_labels(db, [k for k in acc if k is not None])
         # Custom CMS publications have no table link → shown as "—".
         return _rows(acc, dom, lambda k: names.get(k, "—") if k else "—", "t",
                      pub_custom=False)
 
+    if group_by == "project":
+        J = {"project_id": project_id, "join": True}
+        col = _PT.project_id
+        if not dom:
+            for k, runs, cells, failed in await _gen_group(db, col, start, end, user_id, **J):
+                r = b(k); r[0] += int(runs); r[1] += int(cells); r[2] += int(failed)
+        for k, cms, posted, failed in await _pub_group(
+            db, col, start, end, user_id, domain_id, only_content, **J
+        ):
+            if cms == "custom":
+                r = b(k); r[3] += int(posted); r[4] += int(failed)
+        if not dom:
+            for k, sent, failed in await _auto_group(db, col, start, end, user_id, **J):
+                r = b(k); r[5] += int(sent); r[6] += int(failed)
+            for k, cost, tok in await _spend_group(db, col, start, end, user_id, **J):
+                r = b(k); r[7] += float(cost); r[8] += int(tok)
+        names = await _project_labels(db, [k for k in acc if k is not None])
+        # None = tables without a project, plus events with no table at all.
+        return _rows(acc, dom, lambda k: names.get(k, "—") if k else "—", "p")
+
     if group_by == "domain":
         for k, cms, posted, failed in await _pub_group(
-            db, PublishJob.domain_id, start, end, user_id, domain_id, only_content
+            db, PublishJob.domain_id, start, end, user_id, domain_id, only_content, **P
         ):
             if cms == "custom":
                 r = b(k); r[3] += int(posted); r[4] += int(failed)
@@ -399,7 +465,9 @@ async def _breakdown(
                      gen=False, spend=False, autotool=False)
 
     # channel: Custom CMS + Autotool
-    _months, totals = await _overview(db, start, end, user_id, domain_id, only_content)
+    _months, totals = await _overview(
+        db, start, end, user_id, domain_id, only_content, project_id
+    )
     out = [
         BreakdownRow(key="ch:custom", label="Custom CMS",
                      gen_runs=None, gen_cells=None, gen_failed=None,
@@ -440,6 +508,15 @@ async def _table_labels(db, ids: list[int]) -> dict[int, str]:
         )
     ).all()
     return {tid: name for tid, name in rows}
+
+
+async def _project_labels(db, ids: list[int]) -> dict[int, str]:
+    if not ids:
+        return {}
+    rows = (
+        await db.execute(select(Project.id, Project.name).where(Project.id.in_(ids)))
+    ).all()
+    return {pid: name for pid, name in rows}
 
 
 async def _domain_labels(db, ids: list[int]) -> dict[int, str]:
@@ -485,7 +562,13 @@ async def _filters(db: AsyncSession) -> StatsFilters:
         ).all()
         month_set.update(m for (m,) in rows if m)
     months = sorted(month_set, reverse=True)[:_MONTH_CHOICES]
-    return StatsFilters(users=users, domains=domains, months=months)
+    projects = [
+        StatFilterOption(id=pid, name=name)
+        for pid, name in (
+            await db.execute(select(Project.id, Project.name).order_by(func.lower(Project.name)))
+        ).all()
+    ]
+    return StatsFilters(users=users, domains=domains, months=months, projects=projects)
 
 
 # ---------- public entrypoint ----------
@@ -500,13 +583,16 @@ async def get_stats(
     domain_id: int | None,
     group_by: str,
     only_content: bool = False,
+    project_id: int | None = None,
 ) -> StatsResponse:
-    if group_by not in ("user", "table", "domain", "channel"):
+    if group_by not in ("user", "table", "project", "domain", "channel"):
         group_by = "user"
     start, end = _window(month, months)
-    month_rows, totals = await _overview(db, start, end, user_id, domain_id, only_content)
+    month_rows, totals = await _overview(
+        db, start, end, user_id, domain_id, only_content, project_id
+    )
     breakdown = await _breakdown(
-        db, start, end, user_id, domain_id, group_by, only_content
+        db, start, end, user_id, domain_id, group_by, only_content, project_id
     )
     filters = await _filters(db)
     return StatsResponse(

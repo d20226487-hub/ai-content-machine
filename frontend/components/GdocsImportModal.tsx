@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 
+import { ProjectField } from "@/components/ProjectField";
+import type { ProjectValue } from "@/components/ProjectCombobox";
+
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Modal } from "@/components/Modal";
 import { ProviderModelPicker } from "@/components/ProviderModelPicker";
@@ -36,6 +39,8 @@ export function GdocsImportModal({
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [folderId, setFolderId] = useState<number | null>(defaultFolderId);
+  const [project, setProject] = useState<ProjectValue | null>(null);
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -96,7 +101,8 @@ export function GdocsImportModal({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!file || !name.trim()) return;
+    setTried(true);
+    if (!file || !name.trim() || !project) return;
     setBusy(true);
     setError(null);
     try {
@@ -104,6 +110,7 @@ export function GdocsImportModal({
         file,
         name: name.trim(),
         folderId,
+        projectId: project.id,
         providerCode,
         model,
       });
@@ -177,6 +184,8 @@ export function GdocsImportModal({
             className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500 dark:border-neutral-700 dark:bg-neutral-900"
           />
         </label>
+
+        <ProjectField value={project} onChange={setProject} showError={tried} />
 
         <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300">
           {t("gdocsImport.jsonFile")}

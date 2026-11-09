@@ -8,7 +8,9 @@ A ``None`` metric means "not applicable to this view" (e.g. generations/spend
 under a domain filter — they aren't tied to a domain) and renders as "—".
 A ``0`` means "applicable, but nothing happened".
 """
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 
 class StatMetrics(BaseModel):
@@ -41,6 +43,7 @@ class StatsFilters(BaseModel):
     users: list[StatFilterOption] = []
     domains: list[StatFilterOption] = []
     months: list[str] = []  # selectable "YYYY-MM" values, newest first
+    projects: list[StatFilterOption] = []
 
 
 class StatsResponse(BaseModel):
@@ -51,3 +54,16 @@ class StatsResponse(BaseModel):
     # True when a domain filter is active — generations/spend are then N/A.
     domain_scoped: bool = False
     filters: StatsFilters
+
+
+class StatsView(BaseModel):
+    """A user's saved Stats page view (filters + grouping). Every field is
+    optional: a missing one means "use the page default"."""
+
+    months: int | None = Field(default=None, ge=1, le=36)
+    month: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}$")
+    user_id: int | None = None
+    domain_id: int | None = None
+    project_id: int | None = None
+    only_content: bool | None = None
+    group_by: Literal["user", "table", "project", "domain", "channel"] | None = None

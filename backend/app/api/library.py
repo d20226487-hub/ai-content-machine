@@ -61,6 +61,8 @@ from app.db.models import (
     StructureFormatRun,
     User,
 )
+from app.api.projects import require_project
+from app.db.models.project import Project
 from app.db.models.role import Role
 from app.db.session import get_db
 from app.schemas.bulk import (
@@ -235,6 +237,25 @@ def _can_access(
     if role in {"admin", "manager"}:
         return True
     return role == CONTENT_GENERATOR and creator_role == CONTENT_GENERATOR
+
+
+async def _project_info(
+    db: AsyncSession, ids: list[int | None]
+) -> dict[int, tuple[str, bool]]:
+    """project_id -> (name, is_test) for a batch of tables."""
+    wanted = {i for i in ids if i is not None}
+    if not wanted:
+        return {}
+    rows = await db.execute(
+        select(Project.id, Project.name, Project.is_test).where(Project.id.in_(wanted))
+    )
+    return {pid: (name, bool(is_test)) for pid, name, is_test in rows.all()}
+
+
+def _project_fields(project_id: int | None, info: dict[int, tuple[str, bool]]) -> dict:
+    name, is_test = info.get(project_id, (None, False)) if project_id else (None, False)
+    return {"project_id": project_id if name else None, "project_name": name,
+            "project_is_test": is_test}
 
 
 async def _creator_role(db: AsyncSession, table: BulkTable) -> str | None:
@@ -412,6 +433,7 @@ async def _table_to_read(db: AsyncSession, table: BulkTable) -> TableRead:
             "name": table.name,
             "description": table.description,
             "folder_id": table.folder_id,
+            **_project_fields(table.project_id, await _project_info(db, [table.project_id])),
             "created_by_id": table.created_by_id,
             "created_by_name": await _resolve_creator_name(db, table.created_by_id),
             "created_at": table.created_at,
@@ -504,6 +526,7 @@ async def _table_to_read_paginated(
             "name": table.name,
             "description": table.description,
             "folder_id": table.folder_id,
+            **_project_fields(table.project_id, await _project_info(db, [table.project_id])),
             "created_by_id": table.created_by_id,
             "created_by_name": await _resolve_creator_name(db, table.created_by_id),
             "created_at": table.created_at,
@@ -837,12 +860,14 @@ async def list_tables(
             )
         ).all()
     )
+    project_info = await _project_info(db, [r.project_id for r in rows])
     items = [
         TableListItem(
             id=t.id,
             name=t.name,
             description=t.description,
             folder_id=t.folder_id,
+            **_project_fields(t.project_id, project_info),
             created_by_id=t.created_by_id,
             created_by_name=creator_names.get(t.created_by_id) if t.created_by_id else None,
             created_at=t.created_at,
@@ -863,10 +888,12 @@ async def create_table(
 ) -> TableRead:
     if payload.folder_id is not None:
         await _verify_folder(db, payload.folder_id)
+    project_id = await require_project(db, payload.project_id)
     t = BulkTable(
         name=payload.name.strip(),
         description=payload.description,
         folder_id=payload.folder_id,
+        project_id=project_id,
         created_by_id=actor.id,
     )
     db.add(t)
@@ -921,6 +948,9 @@ async def update_table(
     data = payload.model_dump(exclude_unset=True)
     if "folder_id" in data and data["folder_id"] is not None:
         await _verify_folder(db, data["folder_id"])
+    if "project_id" in data:
+        # A table can be moved between projects, not out of them.
+        data["project_id"] = await require_project(db, data["project_id"])
     for k, v in data.items():
         setattr(t, k, v)
     await db.commit()
@@ -930,6 +960,7 @@ async def update_table(
         name=t.name,
         description=t.description,
         folder_id=t.folder_id,
+        **_project_fields(t.project_id, await _project_info(db, [t.project_id])),
         created_by_id=t.created_by_id,
         created_by_name=await _resolve_creator_name(db, t.created_by_id),
         created_at=t.created_at,
@@ -1079,12 +1110,14 @@ async def list_trashed_tables(
             )
         ).all()
     )
+    project_info = await _project_info(db, [r.project_id for r in rows])
     items = [
         TableListItem(
             id=t.id,
             name=t.name,
             description=t.description,
             folder_id=t.folder_id,
+            **_project_fields(t.project_id, project_info),
             created_by_id=t.created_by_id,
             created_by_name=creator_names.get(t.created_by_id) if t.created_by_id else None,
             created_at=t.created_at,
@@ -1219,6 +1252,7 @@ async def restore_table(
         name=t.name,
         description=t.description,
         folder_id=t.folder_id,
+        **_project_fields(t.project_id, await _project_info(db, [t.project_id])),
         created_by_id=t.created_by_id,
         created_by_name=await _resolve_creator_name(db, t.created_by_id),
         created_at=t.created_at,
@@ -1346,6 +1380,7 @@ async def duplicate_table(
         name=f"{src.name} (copy)",
         description=src.description,
         folder_id=src.folder_id,
+        project_id=src.project_id,
         created_by_id=actor.id,
     )
     db.add(dup)
@@ -1953,6 +1988,7 @@ async def import_csv(
     delimiter: str = Form(","),
     has_header: bool = Form(True),
     folder_id: int | None = Form(None),
+    project_id: int | None = Form(None),
     actor: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TableRead:
@@ -1975,6 +2011,7 @@ async def import_csv(
         raise HTTPException(status_code=400, detail="A table name is required.")
     if folder_id is not None:
         await _verify_folder(db, folder_id)
+    project_id = await require_project(db, project_id)
 
     try:
         t = await build_table_from_csv(
@@ -1985,6 +2022,7 @@ async def import_csv(
             has_header=has_header,
             folder_id=folder_id,
             created_by_id=actor.id,
+            project_id=project_id,
         )
     except CsvImportError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -2731,6 +2769,7 @@ async def import_gdocs(
     file: UploadFile = File(...),
     name: str = Form(...),
     folder_id: int | None = Form(None),
+    project_id: int | None = Form(None),
     provider_code: str | None = Form(None),
     model: str | None = Form(None),
     actor: User = Depends(get_current_user),
@@ -2802,6 +2841,7 @@ async def import_gdocs(
         status="queued",
         table_name=table_name,
         target_folder_id=folder_id,
+        target_project_id=await require_project(db, project_id),
         provider_code=provider_code,
         model=model,
         payload=payload,

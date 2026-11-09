@@ -1,19 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { ApiError } from "@/lib/api";
 import { useT, type Lang } from "@/lib/i18n-context";
 import {
   getStats,
+  getStatsView,
+  saveStatsView,
   type StatMetrics,
   type StatsGroupBy,
   type StatsResponse,
 } from "@/lib/stats";
 
 const PERIODS = [3, 6, 12, 24] as const;
-const GROUP_BYS: StatsGroupBy[] = ["user", "table", "domain", "channel"];
+const GROUP_BYS: StatsGroupBy[] = ["user", "table", "project", "domain", "channel"];
 
 function fmtInt(n: number | null, lang: Lang): string {
   return n == null ? "—" : n.toLocaleString(lang === "ru" ? "ru-RU" : "en-US");
@@ -50,8 +53,56 @@ export default function StatsPage() {
   const [month, setMonth] = useState<string>(""); // "" = all months in period
   const [userId, setUserId] = useState<number | "">("");
   const [domainId, setDomainId] = useState<number | "">("");
+  const [projectId, setProjectId] = useState<number | "">("");
   const [onlyContent, setOnlyContent] = useState(false);
   const [groupBy, setGroupBy] = useState<StatsGroupBy>("user");
+
+  // The view (filters + grouping) is saved per user on the server. Restore it
+  // before the first stats load so the page doesn't flash the defaults.
+  const [viewReady, setViewReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getStatsView()
+      .then((v) => {
+        if (cancelled) return;
+        if (v.months) setMonths(v.months);
+        if (v.month) setMonth(v.month);
+        if (v.user_id != null) setUserId(v.user_id);
+        if (v.domain_id != null) setDomainId(v.domain_id);
+        if (v.project_id != null) setProjectId(v.project_id);
+        if (v.only_content != null) setOnlyContent(v.only_content);
+        if (v.group_by) setGroupBy(v.group_by);
+      })
+      .catch(() => {
+        // No saved view (or it couldn't load) — just use the defaults.
+      })
+      .finally(() => {
+        if (!cancelled) setViewReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Save whenever the view changes (debounced; only after the restore, so
+  // the defaults never overwrite a saved view).
+  useEffect(() => {
+    if (!viewReady) return;
+    const h = window.setTimeout(() => {
+      void saveStatsView({
+        months,
+        month: month || null,
+        user_id: userId === "" ? null : userId,
+        domain_id: domainId === "" ? null : domainId,
+        project_id: projectId === "" ? null : projectId,
+        only_content: onlyContent,
+        group_by: groupBy,
+      }).catch(() => {
+        // Saving the view is a convenience; never interrupt the page for it.
+      });
+    }, 600);
+    return () => window.clearTimeout(h);
+  }, [viewReady, months, month, userId, domainId, projectId, onlyContent, groupBy]);
 
   const [data, setData] = useState<StatsResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -67,6 +118,7 @@ export default function StatsPage() {
           months,
           user_id: userId === "" ? null : userId,
           domain_id: domainId === "" ? null : domainId,
+          project_id: projectId === "" ? null : projectId,
           group_by: groupBy,
           only_content: onlyContent,
         }),
@@ -76,13 +128,25 @@ export default function StatsPage() {
     } finally {
       setLoading(false);
     }
-  }, [month, months, userId, domainId, groupBy, onlyContent]);
+  }, [month, months, userId, domainId, projectId, groupBy, onlyContent]);
 
   useEffect(() => {
+    if (!viewReady) return;
     void load();
-  }, [load]);
+  }, [load, viewReady]);
 
   const filters = data?.filters;
+
+  // A saved filter can point at something that's gone (a deleted user,
+  // project or domain) — drop it instead of showing an empty page.
+  useEffect(() => {
+    if (!filters) return;
+    const has = (opts: { id: number }[], id: number | "") =>
+      id === "" || opts.some((o) => o.id === id);
+    if (!has(filters.users, userId)) setUserId("");
+    if (!has(filters.domains, domainId)) setDomainId("");
+    if (!has(filters.projects ?? [], projectId)) setProjectId("");
+  }, [filters, userId, domainId, projectId]);
   const domainScoped = data?.domain_scoped ?? false;
 
   // Month dropdown is connected to the selected period: only real (data)
@@ -149,7 +213,22 @@ export default function StatsPage() {
     </td>
   );
 
-  const errorRow = (label: string, m: StatMetrics, key: string) => (
+  // Breakdown row label: tables link to the table page; the "no project"
+  // bucket gets a readable name instead of a dash.
+  const rowLabel = (b: { key: string; label: string }): ReactNode => {
+    const m = /^t:(\d+)$/.exec(b.key);
+    if (m) {
+      return (
+        <Link href={`/library/${m[1]}`} className="hover:underline" title={b.label}>
+          {b.label}
+        </Link>
+      );
+    }
+    if (b.key === "p:none") return t("stats.noProject");
+    return b.label;
+  };
+
+  const errorRow = (label: ReactNode, m: StatMetrics, key: string) => (
     <tr key={key} className="text-neutral-700 dark:text-neutral-300">
       <td className="px-3 py-2 font-medium text-neutral-900 dark:text-neutral-100">
         {label}
@@ -211,6 +290,16 @@ export default function StatsPage() {
             onChange={setUserId}
             options={filters?.users ?? []}
             allLabel={t("stats.allUsers")}
+            className={selectCls + " w-48"}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+          {t("stats.project")}
+          <SearchableSelect
+            value={projectId}
+            onChange={setProjectId}
+            options={filters?.projects ?? []}
+            allLabel={t("stats.allProjects")}
             className={selectCls + " w-48"}
           />
         </label>
@@ -372,7 +461,7 @@ export default function StatsPage() {
               {(data?.breakdown ?? []).map((b) => (
                 <tr key={b.key} className="text-neutral-700 dark:text-neutral-300">
                   <td className="max-w-xs truncate px-3 py-2 font-medium text-neutral-900 dark:text-neutral-100">
-                    {b.label}
+                    {rowLabel(b)}
                   </td>
                   {metricCells(b)}
                 </tr>
@@ -405,7 +494,7 @@ export default function StatsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-              {(data?.breakdown ?? []).map((b) => errorRow(b.label, b, b.key))}
+              {(data?.breakdown ?? []).map((b) => errorRow(rowLabel(b), b, b.key))}
               {data && data.breakdown.length === 0 && !loading && (
                 <tr>
                   <td colSpan={4} className="px-3 py-6 text-center text-sm text-neutral-400">

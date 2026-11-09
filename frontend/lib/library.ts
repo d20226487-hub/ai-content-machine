@@ -15,6 +15,8 @@ export interface CreateTablePayload {
   name: string;
   description?: string | null;
   folder_id?: number | null;
+  /** Required — the server refuses a table without a project. */
+  project_id: number;
   initial_columns?: string[];
   initial_row_count?: number;
 }
@@ -66,7 +68,12 @@ export function createTable(p: CreateTablePayload): Promise<BulkTable> {
 
 export function renameTable(
   id: number,
-  patch: { name?: string; description?: string | null; folder_id?: number | null },
+  patch: {
+    name?: string;
+    description?: string | null;
+    folder_id?: number | null;
+    project_id?: number;
+  },
 ): Promise<BulkTableListItem> {
   return api<BulkTableListItem>(`/library/tables/${id}`, {
     method: "PATCH",
@@ -519,6 +526,8 @@ export interface ImportCsvPayload {
   has_header?: boolean;
   /** Land the new table in this folder (omit/null = implicit root). */
   folder_id?: number | null;
+  /** Required — the server refuses a table without a project. */
+  project_id: number;
 }
 
 export function importCsv(p: ImportCsvPayload): Promise<BulkTable> {
@@ -528,6 +537,7 @@ export function importCsv(p: ImportCsvPayload): Promise<BulkTable> {
   fd.append("delimiter", p.delimiter ?? ",");
   fd.append("has_header", String(p.has_header ?? true));
   if (p.folder_id != null) fd.append("folder_id", String(p.folder_id));
+  fd.append("project_id", String(p.project_id));
   return api<BulkTable>("/library/tables/import-csv", {
     method: "POST",
     body: fd,
