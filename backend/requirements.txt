@@ -11,6 +11,11 @@ passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
 cryptography==43.0.3
 celery==5.4.0
+# Pinned: celery 5.4.0 accepts any kombu <6.0, and kombu 5.7.0 (2026-11-03)
+# refuses redis-py <6.4 ("Redis transport requires redis-py versions 6.1.0
+# or later") — a prod rebuild picked it up and every task enqueue 500'd.
+# Bump kombu, redis and celery together.
+kombu==5.6.2
 redis==5.2.0
 httpx==0.28.0
 # Claude models on Vertex (publishers/anthropic) speak the Anthropic Messages
