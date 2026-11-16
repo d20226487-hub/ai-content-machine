@@ -1753,6 +1753,10 @@ export const ru: Record<keyof typeof en, string> = {
     "Отправляется action=update. Укажите колонку с upstream id строки в разделе «Найти существующие записи по»; остальные сопоставленные поля будут обновлены на странице (включая новый slug, если переименовываете).",
   "bulkPub.customUpsertHint":
     "Отправляется action=upsert. Сервер ищет страницу по slug — если нашёл, обновляет; если нет, создаёт новую. Переименовать slug через upsert нельзя — используйте Update.",
+  "bulkPub.aliasDomains": "Алиас-домены",
+  "bulkPub.aliasDomainsHint": "В каждый запрос добавляется поле \"alias\" с доменом сайта, на который идёт публикация, — например, \"alias\": \"zazino-cash.net\".",
+  "bulkRun.aliasDomains": "Алиас",
+  "bulkRun.aliasDomainsHint": "В каждый запрос добавлялось поле \"alias\" с доменом сайта.",
   "bulkPub.upsertCustomOnly":
     "Upsert поддерживается только для Custom CMS. Для WordPress используйте Create или Update.",
   "bulkPub.customUpdateNeedsId":

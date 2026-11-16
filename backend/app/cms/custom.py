@@ -64,6 +64,11 @@ class CustomCmsClient(CmsClient):
         super().__init__(base_url=base_url, credentials=credentials)
         self.auth_type = auth_type
         self.custom_config = custom_config or {}
+        # Top-level keys added to every publish body AFTER the template is
+        # substituted, so they arrive even when the domain's body_template
+        # has no placeholder for them. Set by bulk publish — e.g. the
+        # "alias domains" option → {"alias": "site.com"}.
+        self.extra_body: dict[str, Any] = {}
 
     def _auth_header(self) -> dict[str, str]:
         if not self.credentials:
@@ -233,6 +238,8 @@ class CustomCmsClient(CmsClient):
         # the multi-operation drop behavior is unchanged for them.
         keep_empty = frozenset(cfg.get("send_empty_fields") or [])
         body = _substitute(body_template, values, keep_empty_keys=keep_empty)
+        if self.extra_body and isinstance(body, dict):
+            body = {**body, **self.extra_body}
 
         url = f"{self.base_url}{endpoint_path}"
         headers = {**self._auth_header(), "Content-Type": "application/json"}

@@ -1692,6 +1692,10 @@ export const en = {
     "Send action=update. Pick the column that holds each row's upstream post id under \"Find existing posts by\"; any other mapped fields get patched onto the existing page (including a new slug, if you want to rename).",
   "bulkPub.customUpsertHint":
     "Send action=upsert. The upstream looks up the row's slug; if found, the page is patched in place — otherwise a new page is created. Renaming the slug via upsert isn't supported (use Update for that).",
+  "bulkPub.aliasDomains": "Alias domains",
+  "bulkPub.aliasDomainsHint": "Each request also carries an \"alias\" field with the target site's domain, e.g. \"alias\": \"zazino-cash.net\".",
+  "bulkRun.aliasDomains": "Alias",
+  "bulkRun.aliasDomainsHint": "Each request carried an \"alias\" field with the site's domain.",
   "bulkPub.upsertCustomOnly":
     "Upsert is supported only for Custom CMS domains. Use Create or Update for WordPress.",
   "bulkPub.customUpdateNeedsId":

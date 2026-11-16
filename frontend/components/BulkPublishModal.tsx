@@ -149,6 +149,10 @@ export function BulkPublishModal({
   const [customPageType, setCustomPageType] =
     useState<CustomPageType>("ordinary");
 
+  // Custom CMS "alias domains": every request body also carries
+  // "alias": "<target site host>". Remembered with the saved mapping.
+  const [aliasDomains, setAliasDomains] = useState(false);
+
   // CMS-type segmented control at the top of the modal. Drives:
   //   - which CMS-specific panel renders (WP operation knobs vs Custom
   //     placeholder);
@@ -191,7 +195,18 @@ export function BulkPublishModal({
         }
         const r = await listDomainsPicker({ page_size: 1 });
         if (!cancelled && r.items.length > 0) {
-          setCmsTypeFilter(r.items[0].cms_type);
+          const fleetType = r.items[0].cms_type;
+          // While this fetch was in flight the domain picker already
+          // auto-picked the first domain of the initial (WordPress) type.
+          // Switching the CMS type must drop that pick — same as a manual
+          // flip — or the control says "Custom CMS" over a WordPress site.
+          // The picker then re-fetches for the new type and re-picks.
+          if (fleetType !== cmsTypeRef.current) {
+            setDomainId(null);
+            setSelectedFullDomain(null);
+            setSelectedLabel(null);
+          }
+          setCmsTypeFilter(fleetType);
         }
       })
       .catch((err) =>
@@ -466,6 +481,7 @@ export function BulkPublishModal({
     lookupKind: false,
     onSlugConflict: false,
     customPageType: false,
+    aliasDomains: false,
   });
   function setOperationTouched(op: PublishOperation): void {
     userTouchedRef.current.operation = true;
@@ -510,6 +526,10 @@ export function BulkPublishModal({
   function setOnSlugConflictTouched(o: OnSlugConflict): void {
     userTouchedRef.current.onSlugConflict = true;
     setOnSlugConflict(o);
+  }
+  function setAliasDomainsTouched(v: boolean): void {
+    userTouchedRef.current.aliasDomains = true;
+    setAliasDomains(v);
   }
   useEffect(() => {
     const modeChanged = prevModeRef.current !== mode;
@@ -608,6 +628,9 @@ export function BulkPublishModal({
           if (m.on_slug_conflict && !userTouchedRef.current.onSlugConflict) {
             setOnSlugConflict(m.on_slug_conflict);
           }
+          if (!userTouchedRef.current.aliasDomains) {
+            setAliasDomains(!!m.alias_domains);
+          }
         })
         .catch(() => {
           if (isStale()) return;
@@ -677,6 +700,9 @@ export function BulkPublishModal({
           });
           if (m.on_slug_conflict && !userTouchedRef.current.onSlugConflict) {
             setOnSlugConflict(m.on_slug_conflict);
+          }
+          if (!userTouchedRef.current.aliasDomains) {
+            setAliasDomains(!!m.alias_domains);
           }
         })
         .catch(() => {
@@ -984,12 +1010,14 @@ export function BulkPublishModal({
         lookupKind: false,
         onSlugConflict: false,
         customPageType: false,
+        aliasDomains: false,
       };
       setOperation("create");
       setLookupKind("id");
       setLookupColumnId("");
       setOnSlugConflict("create");
       setCustomPageType("ordinary");
+      setAliasDomains(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("domainMod.clearCacheFailed"));
     }
@@ -1127,6 +1155,8 @@ export function BulkPublishModal({
       // rejects 'match' against a non-Custom domain as a safety net.
       custom_page_type:
         cmsTypeFilter === "wordpress" ? "ordinary" : customPageType,
+      // Custom CMS only; the server ignores it for other CMS rows anyway.
+      alias_domains: cmsType === "custom" && aliasDomains,
     };
 
     if (cmsType === "films") {
@@ -1284,6 +1314,21 @@ export function BulkPublishModal({
                   : ["create", "update", "upsert"]
               }
             />
+            <label className="flex items-start gap-2 text-sm text-neutral-700 dark:text-neutral-300">
+              <input
+                type="checkbox"
+                checked={aliasDomains}
+                onChange={(e) => setAliasDomainsTouched(e.target.checked)}
+                className="mt-0.5"
+                data-testid="bulk-publish-alias-domains"
+              />
+              <span>
+                <span className="font-medium">{t("bulkPub.aliasDomains")}</span>
+                <span className="mt-0.5 block text-xs text-neutral-500 dark:text-neutral-400">
+                  {t("bulkPub.aliasDomainsHint")}
+                </span>
+              </span>
+            </label>
           </div>
         )}
 

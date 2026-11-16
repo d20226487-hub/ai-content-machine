@@ -108,6 +108,23 @@ class ResolveError:
     domain_id: int | None = None  # set if we resolved domain but failed later
 
 
+def alias_host(base_url: str | None) -> str | None:
+    """Bare host of a domain's base URL for the Custom CMS ``alias`` field:
+    ``https://Site.com:8443/path`` → ``site.com``. None when unparseable."""
+    from urllib.parse import urlsplit
+
+    raw = (base_url or "").strip()
+    if not raw:
+        return None
+    if "://" not in raw:
+        raw = f"https://{raw}"
+    try:
+        host = urlsplit(raw).hostname
+    except ValueError:
+        return None
+    return host or None
+
+
 async def _resolve_row_language(
     db: AsyncSession, *, run: BulkPublishRun, row_id: int, domain: Domain
 ) -> str | None | ResolveError:
@@ -597,6 +614,14 @@ async def publish_one_row(
             domain_id_override=domain.id,
         )
         return "failed"
+
+    # "Alias domains" option: the Custom CMS body also names the site it is
+    # meant for — the host of the row's target domain (multi mode: each
+    # row's own domain).
+    if domain.cms_type == "custom" and run.alias_domains:
+        alias = alias_host(domain.base_url)
+        if alias:
+            client.extra_body["alias"] = alias
 
     # ===== Create mode: optional pre-check for slug duplicates =====
     #

@@ -233,6 +233,14 @@ export default function RunDetailPage() {
                 {t("bulkRun.onSlugSkip")}
               </span>
             )}
+            {run.alias_domains && (
+              <span
+                className="inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                title={t("bulkRun.aliasDomainsHint")}
+              >
+                {t("bulkRun.aliasDomains")}
+              </span>
+            )}
             {run.on_slug_conflict === "update" && (
               <span
                 className="inline-flex items-center rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-violet-800 dark:bg-violet-950/40 dark:text-violet-300"

@@ -87,6 +87,10 @@ class BulkPublishRequest(BaseModel):
     # endpoint + body template. WordPress runs leave this 'ordinary'.
     custom_page_type: CustomPageType = "ordinary"
 
+    # Custom CMS only: add "alias": "<target site host>" to every request
+    # body. The server ignores it for WordPress / Films rows.
+    alias_domains: bool = False
+
     @model_validator(mode="after")
     def _validate_mode(self) -> "BulkPublishRequest":
         if self.mode == "single":
@@ -176,6 +180,7 @@ class BulkRunSummary(BaseModel):
     language_column_id: int | None = None
     on_slug_conflict: OnSlugConflict = "create"
     custom_page_type: CustomPageType = "ordinary"
+    alias_domains: bool = False
 
 
 class ByDomainStat(BaseModel):
@@ -231,6 +236,7 @@ class PublishMapping(BaseModel):
     lookup_column_id: int | None = None
     on_slug_conflict: OnSlugConflict = "create"
     custom_page_type: CustomPageType = "ordinary"
+    alias_domains: bool = False
 
 
 class PublishDefaults(BaseModel):

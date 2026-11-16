@@ -160,6 +160,8 @@ export interface BulkRunSummary {
   language_column_id: number | null;
   on_slug_conflict: OnSlugConflict;
   custom_page_type: CustomPageType;
+  /** Custom CMS: each request body also carried "alias": "<site host>". */
+  alias_domains?: boolean;
 }
 
 export interface ByDomainStat {
@@ -221,6 +223,9 @@ export interface BulkPublishPayload {
   /** Custom CMS built-in page type. 'match' pins /add-sport-page + the sport
    *  field set; 'ordinary' (default) uses the domain's own config. */
   custom_page_type?: CustomPageType;
+  /** Custom CMS only: add "alias": "<target site host>" to every request
+   *  body. Ignored server-side for WordPress / Films rows. */
+  alias_domains?: boolean;
 }
 
 export interface PublishMapping {
@@ -235,6 +240,7 @@ export interface PublishMapping {
   lookup_column_id?: number | null;
   on_slug_conflict?: OnSlugConflict;
   custom_page_type?: CustomPageType;
+  alias_domains?: boolean;
 }
 
 export interface BulkRunListResponse {

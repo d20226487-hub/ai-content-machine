@@ -304,6 +304,7 @@ async def create_bulk_publish_run(
         lookup_column_id=lookup_column_id,
         on_slug_conflict=payload.on_slug_conflict,
         custom_page_type=payload.custom_page_type,
+        alias_domains=payload.alias_domains,
     )
     db.add(run)
     await db.commit()
@@ -329,6 +330,7 @@ async def create_bulk_publish_run(
             language_column_id=language_column_id,
             on_slug_conflict=payload.on_slug_conflict,
             custom_page_type=payload.custom_page_type,
+            alias_domains=payload.alias_domains,
         )
 
     seed_publish_run_task.delay(run.id)
@@ -730,6 +732,7 @@ async def get_mapping_single(
         lookup_column_id=row.lookup_column_id,
         on_slug_conflict=row.on_slug_conflict,
         custom_page_type=row.custom_page_type,
+        alias_domains=row.alias_domains,
     )
 
 
@@ -791,6 +794,7 @@ async def get_mapping_multi(
         lookup_column_id=row.lookup_column_id,
         on_slug_conflict=row.on_slug_conflict,
         custom_page_type=row.custom_page_type,
+        alias_domains=row.alias_domains,
     )
 
 
@@ -839,6 +843,7 @@ async def _save_mapping(
     language_column_id: int | None = None,
     on_slug_conflict: str = "create",
     custom_page_type: str = "ordinary",
+    alias_domains: bool = False,
 ) -> None:
     """Upsert a mapping memo. Two shapes coexist:
       single mode: keyed on (table_id, mode='single', domain_id, profile_name)
@@ -891,6 +896,7 @@ async def _save_mapping(
     existing.lookup_column_id = lookup_column_id
     existing.on_slug_conflict = on_slug_conflict
     existing.custom_page_type = custom_page_type
+    existing.alias_domains = alias_domains
     existing.updated_by_id = actor_id
     await db.commit()
 
@@ -927,6 +933,7 @@ def _to_summary(
         language_column_id=run.language_column_id,
         on_slug_conflict=run.on_slug_conflict,  # type: ignore[arg-type]
         custom_page_type=run.custom_page_type,  # type: ignore[arg-type]
+        alias_domains=run.alias_domains,
     )
 
 

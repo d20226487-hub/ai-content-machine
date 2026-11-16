@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -111,6 +111,11 @@ class BulkPublishRun(Base):
     custom_page_type: Mapped[str] = mapped_column(
         String(20), nullable=False, default="ordinary", server_default="ordinary"
     )
+    # Custom CMS "alias domains" (migration 0073): when on, each request body
+    # also carries "alias": "<target site host>". Ignored for other CMSes.
+    alias_domains: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
 
     created_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -201,6 +206,11 @@ class BulkTablePublishMapping(Base):
     # the last 'ordinary' / 'match' choice for this (table, mode).
     custom_page_type: Mapped[str] = mapped_column(
         String(20), nullable=False, default="ordinary", server_default="ordinary"
+    )
+    # Custom CMS "alias domains" (migration 0073): when on, each request body
+    # also carries "alias": "<target site host>". Ignored for other CMSes.
+    alias_domains: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
     )
 
     updated_at: Mapped[datetime] = mapped_column(
