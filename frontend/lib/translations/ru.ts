@@ -2172,7 +2172,6 @@ export const ru: Record<keyof typeof en, string> = {
   "projects.newPlaceholder": "Название нового проекта",
   "projects.add": "Добавить",
   "projects.bulkShow": "Добавить списком",
-  "projects.bulkHide": "Скрыть добавление списком",
   "projects.bulkPlaceholder": "По одному проекту в строке",
   "projects.bulkAdd": "Добавить все",
   "projects.bulkHint": "Пустые строки и уже существующие проекты пропускаются.",

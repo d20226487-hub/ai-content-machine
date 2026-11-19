@@ -2107,7 +2107,6 @@ export const en = {
   "projects.newPlaceholder": "New project name",
   "projects.add": "Add",
   "projects.bulkShow": "Add as a list",
-  "projects.bulkHide": "Hide list",
   "projects.bulkPlaceholder": "One project per line",
   "projects.bulkAdd": "Add all",
   "projects.bulkHint": "Blank lines and projects that already exist are skipped.",

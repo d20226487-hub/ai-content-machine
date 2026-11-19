@@ -156,14 +156,24 @@ export function ProjectsCard() {
       </h2>
       <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{t("projects.subtitle")}</p>
 
-      <form onSubmit={onAdd} className="mt-4 flex max-w-xl gap-2">
+      <form onSubmit={onAdd} className="mt-4 flex max-w-xl flex-wrap gap-2">
         <input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder={t("projects.newPlaceholder")}
           maxLength={200}
-          className={inputCls}
+          className={inputCls + " min-w-[12rem] flex-1 basis-48"}
           data-testid="project-new-name"
+          onPaste={(e) => {
+            // Pasting a multi-line list into the one-name field would glue
+            // the names together — route it to the list box instead.
+            const text = e.clipboardData.getData("text");
+            if (!/\r?\n/.test(text.trim())) return;
+            e.preventDefault();
+            setBulkOpen(true);
+            setBulkResult(null);
+            setBulkText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${text}` : text));
+          }}
         />
         <button
           type="submit"
@@ -173,18 +183,28 @@ export function ProjectsCard() {
         >
           {adding ? t("common.saving") : t("projects.add")}
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            setBulkOpen((v) => !v);
+            setBulkResult(null);
+          }}
+          aria-expanded={bulkOpen}
+          className={
+            "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium transition-colors " +
+            (bulkOpen
+              ? "border-neutral-900 bg-neutral-100 text-neutral-900 dark:border-neutral-100 dark:bg-neutral-800 dark:text-neutral-100"
+              : "border-neutral-300 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800")
+          }
+          data-testid="project-bulk-toggle"
+        >
+          <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="3" y="2.5" width="10" height="12" rx="1.5" />
+            <path d="M6 2.5V1.5h4v1M5.5 6.5h5M5.5 9h5M5.5 11.5h3" strokeLinecap="round" />
+          </svg>
+          {t("projects.bulkShow")}
+        </button>
       </form>
-      <button
-        type="button"
-        onClick={() => {
-          setBulkOpen((v) => !v);
-          setBulkResult(null);
-        }}
-        className="mt-2 text-xs font-medium text-neutral-600 underline-offset-2 hover:underline dark:text-neutral-300"
-        data-testid="project-bulk-toggle"
-      >
-        {bulkOpen ? t("projects.bulkHide") : t("projects.bulkShow")}
-      </button>
       {bulkOpen && (
         <div className="mt-2 max-w-xl">
           <textarea
