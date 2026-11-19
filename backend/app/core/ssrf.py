@@ -39,6 +39,12 @@ class UnsafeUrlError(ValueError):
     """Raised when a URL targets a non-public address or is malformed."""
 
 
+class UnresolvedHostError(UnsafeUrlError):
+    """The host has no DNS records (yet). Still unsafe to *request* — every
+    outbound call rejects it — but harmless to *save*: see
+    :func:`validate_saved_url`."""
+
+
 _DENY_HOSTNAMES = {
     # Cloud metadata services. The IPs are caught by IP checks; we also block
     # the well-known DNS names defensively in case DNS is intercepted in some
@@ -112,10 +118,10 @@ def validate_public_url(url: str) -> None:
     try:
         infos = socket.getaddrinfo(host, parts.port or (443 if parts.scheme == "https" else 80))
     except socket.gaierror as e:
-        raise UnsafeUrlError(f"could not resolve host {host!r}: {e}") from e
+        raise UnresolvedHostError(f"could not resolve host {host!r}: {e}") from e
 
     if not infos:
-        raise UnsafeUrlError(f"could not resolve host {host!r}")
+        raise UnresolvedHostError(f"could not resolve host {host!r}")
 
     for info in infos:
         sockaddr = info[4]
@@ -128,6 +134,21 @@ def validate_public_url(url: str) -> None:
             raise UnsafeUrlError(
                 f"host {host!r} resolves to a non-public address ({addr_str})"
             )
+
+
+def validate_saved_url(url: str) -> None:
+    """Save-time check for a domain's ``base_url``.
+
+    Same as :func:`validate_public_url`, except a host that doesn't resolve
+    yet is accepted — so a site can be added before its DNS is live. That
+    stays safe: nothing is fetched at save time, and every outbound request
+    re-runs :func:`validate_public_url` (and :class:`SafeAsyncTransport`), so
+    once the name resolves, a private / metadata address is still refused.
+    """
+    try:
+        validate_public_url(url)
+    except UnresolvedHostError:
+        return
 
 
 class SafeAsyncTransport(httpx.AsyncBaseTransport):

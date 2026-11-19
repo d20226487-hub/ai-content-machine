@@ -97,6 +97,44 @@ def test_dns_failure_rejected():
             validate_public_url("https://nonexistent.invalid/x")
 
 
+def test_saved_url_allows_unresolved_host():
+    """A site can be added before its DNS is live — but requests still refuse."""
+    from app.core.ssrf import UnresolvedHostError, validate_saved_url
+
+    with patch(
+        "socket.getaddrinfo", side_effect=socket.gaierror("no such host")
+    ):
+        validate_saved_url("https://not-live-yet.example/")  # no raise
+        with pytest.raises(UnresolvedHostError):
+            validate_public_url("https://not-live-yet.example/")
+
+
+def test_saved_url_still_rejects_private_and_metadata():
+    from app.core.ssrf import validate_saved_url
+
+    with patch("socket.getaddrinfo", _resolve(["10.1.2.3"])):
+        with pytest.raises(UnsafeUrlError):
+            validate_saved_url("https://internal.example/")
+    with pytest.raises(UnsafeUrlError):
+        validate_saved_url("http://169.254.169.254/")
+    with pytest.raises(UnsafeUrlError):
+        validate_saved_url("http://metadata.google.internal/")
+
+
+def test_domain_schemas_accept_unresolved_base_url():
+    from app.schemas.domain import DomainUpdate
+
+    with patch(
+        "socket.getaddrinfo", side_effect=socket.gaierror("no such host")
+    ):
+        assert DomainUpdate(base_url="https://not-live-yet.example/").base_url == (
+            "https://not-live-yet.example"
+        )
+    with patch("socket.getaddrinfo", _resolve(["192.168.0.5"])):
+        with pytest.raises(ValueError):
+            DomainUpdate(base_url="https://lan.example")
+
+
 def test_mixed_resolution_rejected_if_any_private():
     # If one of A/AAAA records is private, treat it as unsafe — DNS rebind /
     # split-horizon defense.

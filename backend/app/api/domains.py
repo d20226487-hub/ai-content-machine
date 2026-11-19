@@ -25,7 +25,12 @@ import httpx
 from app.api.deps import get_current_user, require_role
 from app.cms.registry import UnsupportedCms, get_cms_client
 from app.core.crypto import decrypt, encrypt
-from app.core.ssrf import SafeAsyncTransport, UnsafeUrlError, validate_public_url
+from app.core.ssrf import (
+    SafeAsyncTransport,
+    UnsafeUrlError,
+    validate_public_url,
+    validate_saved_url,
+)
 from app.db.models import AppSetting, BulkPublishRun, Domain, DomainFolder, User
 from app.db.session import get_db
 from app.services import custom_cms_defaults, films_defaults
@@ -1104,7 +1109,7 @@ async def import_csv(
             }
             try:
                 if "base_url" in present and row_base != existing.base_url:
-                    validate_public_url(row_base)
+                    validate_saved_url(row_base)
                     existing.base_url = row_base
                 if "name" in present:
                     existing.name = row_name

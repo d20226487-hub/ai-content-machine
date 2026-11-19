@@ -3,7 +3,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.core.ssrf import UnsafeUrlError, validate_public_url
+from app.core.ssrf import UnsafeUrlError, validate_saved_url
 
 CmsType = Literal["wordpress", "custom", "films"]
 AuthType = Literal["wp_app_password", "bearer", "api_key_header", "basic_auth"]
@@ -182,7 +182,9 @@ class DomainBase(BaseModel):
             raise ValueError("base_url must start with http:// or https://")
         v = v.rstrip("/")
         try:
-            validate_public_url(v)
+            # Unresolvable (DNS not live yet) is fine to save; private /
+            # metadata addresses are not. See validate_saved_url.
+            validate_saved_url(v)
         except UnsafeUrlError as e:
             raise ValueError(f"base_url not allowed: {e}") from e
         return v
@@ -225,7 +227,9 @@ class DomainUpdate(BaseModel):
             raise ValueError("base_url must start with http:// or https://")
         v = v.rstrip("/")
         try:
-            validate_public_url(v)
+            # Unresolvable (DNS not live yet) is fine to save; private /
+            # metadata addresses are not. See validate_saved_url.
+            validate_saved_url(v)
         except UnsafeUrlError as e:
             raise ValueError(f"base_url not allowed: {e}") from e
         return v
