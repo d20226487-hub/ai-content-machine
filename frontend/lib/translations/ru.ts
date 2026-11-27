@@ -1757,6 +1757,17 @@ export const ru: Record<keyof typeof en, string> = {
   "bulkPub.aliasDomainsHint": "В каждый запрос добавляется поле \"alias\" с доменом сайта, на который идёт публикация, — например, \"alias\": \"zazino-cash.net\".",
   "bulkRun.aliasDomains": "Алиас",
   "bulkRun.aliasDomainsHint": "В каждый запрос добавлялось поле \"alias\" с доменом сайта.",
+  "bulkPub.noindex": "Индексация (noindex)",
+  "bulkPub.noindexKeep": "Не передавать",
+  "bulkPub.noindexOpen": "Открыть",
+  "bulkPub.noindexClose": "Закрыть",
+  "bulkPub.noindexKeepHint": "Поле noindex не отправляется — у каждой страницы остаётся текущая настройка индексации.",
+  "bulkPub.noindexOpenHint": "В каждый запрос добавляется \"noindex\": false — страницы открываются для индексации.",
+  "bulkPub.noindexCloseHint": "В каждый запрос добавляется \"noindex\": true — страницы закрываются от индексации.",
+  "bulkRun.noindexOpen": "index",
+  "bulkRun.noindexOpenHint": "В каждый запрос добавлялось \"noindex\": false — страницы открыты для индексации.",
+  "bulkRun.noindexClose": "noindex",
+  "bulkRun.noindexCloseHint": "В каждый запрос добавлялось \"noindex\": true — страницы закрыты от индексации.",
   "bulkPub.upsertCustomOnly":
     "Upsert поддерживается только для Custom CMS. Для WordPress используйте Create или Update.",
   "bulkPub.customUpdateNeedsId":

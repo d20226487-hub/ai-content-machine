@@ -1696,6 +1696,17 @@ export const en = {
   "bulkPub.aliasDomainsHint": "Each request also carries an \"alias\" field with the target site's domain, e.g. \"alias\": \"zazino-cash.net\".",
   "bulkRun.aliasDomains": "Alias",
   "bulkRun.aliasDomainsHint": "Each request carried an \"alias\" field with the site's domain.",
+  "bulkPub.noindex": "Indexing (noindex)",
+  "bulkPub.noindexKeep": "Don't send",
+  "bulkPub.noindexOpen": "Open",
+  "bulkPub.noindexClose": "Close",
+  "bulkPub.noindexKeepHint": "The noindex field isn't sent — each page keeps its current indexing setting.",
+  "bulkPub.noindexOpenHint": "Each request carries \"noindex\": false — pages are opened for indexing.",
+  "bulkPub.noindexCloseHint": "Each request carries \"noindex\": true — pages are closed from indexing.",
+  "bulkRun.noindexOpen": "index",
+  "bulkRun.noindexOpenHint": "Each request carried \"noindex\": false — pages opened for indexing.",
+  "bulkRun.noindexClose": "noindex",
+  "bulkRun.noindexCloseHint": "Each request carried \"noindex\": true — pages closed from indexing.",
   "bulkPub.upsertCustomOnly":
     "Upsert is supported only for Custom CMS domains. Use Create or Update for WordPress.",
   "bulkPub.customUpdateNeedsId":

@@ -305,6 +305,7 @@ async def create_bulk_publish_run(
         on_slug_conflict=payload.on_slug_conflict,
         custom_page_type=payload.custom_page_type,
         alias_domains=payload.alias_domains,
+        noindex=payload.noindex,
     )
     db.add(run)
     await db.commit()
@@ -331,6 +332,7 @@ async def create_bulk_publish_run(
             on_slug_conflict=payload.on_slug_conflict,
             custom_page_type=payload.custom_page_type,
             alias_domains=payload.alias_domains,
+            noindex=payload.noindex,
         )
 
     seed_publish_run_task.delay(run.id)
@@ -733,6 +735,7 @@ async def get_mapping_single(
         on_slug_conflict=row.on_slug_conflict,
         custom_page_type=row.custom_page_type,
         alias_domains=row.alias_domains,
+        noindex=row.noindex,
     )
 
 
@@ -795,6 +798,7 @@ async def get_mapping_multi(
         on_slug_conflict=row.on_slug_conflict,
         custom_page_type=row.custom_page_type,
         alias_domains=row.alias_domains,
+        noindex=row.noindex,
     )
 
 
@@ -844,6 +848,7 @@ async def _save_mapping(
     on_slug_conflict: str = "create",
     custom_page_type: str = "ordinary",
     alias_domains: bool = False,
+    noindex: bool | None = None,
 ) -> None:
     """Upsert a mapping memo. Two shapes coexist:
       single mode: keyed on (table_id, mode='single', domain_id, profile_name)
@@ -897,6 +902,7 @@ async def _save_mapping(
     existing.on_slug_conflict = on_slug_conflict
     existing.custom_page_type = custom_page_type
     existing.alias_domains = alias_domains
+    existing.noindex = noindex
     existing.updated_by_id = actor_id
     await db.commit()
 
@@ -934,6 +940,7 @@ def _to_summary(
         on_slug_conflict=run.on_slug_conflict,  # type: ignore[arg-type]
         custom_page_type=run.custom_page_type,  # type: ignore[arg-type]
         alias_domains=run.alias_domains,
+        noindex=run.noindex,
     )
 
 

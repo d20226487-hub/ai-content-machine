@@ -116,6 +116,9 @@ class BulkPublishRun(Base):
     alias_domains: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # Custom CMS "noindex" (migration 0074): None = don't send the field (the
+    # page keeps its current setting); False/True = send "noindex": false/true.
+    noindex: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     created_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -212,6 +215,9 @@ class BulkTablePublishMapping(Base):
     alias_domains: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # Custom CMS "noindex" (migration 0074): None = don't send the field (the
+    # page keeps its current setting); False/True = send "noindex": false/true.
+    noindex: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

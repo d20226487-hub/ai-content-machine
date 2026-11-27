@@ -153,6 +153,10 @@ export function BulkPublishModal({
   // "alias": "<target site host>". Remembered with the saved mapping.
   const [aliasDomains, setAliasDomains] = useState(false);
 
+  // Custom CMS "noindex": null = don't send the field (pages keep their
+  // current setting), false = open for indexing, true = close. Remembered.
+  const [noindex, setNoindex] = useState<boolean | null>(null);
+
   // CMS-type segmented control at the top of the modal. Drives:
   //   - which CMS-specific panel renders (WP operation knobs vs Custom
   //     placeholder);
@@ -482,6 +486,7 @@ export function BulkPublishModal({
     onSlugConflict: false,
     customPageType: false,
     aliasDomains: false,
+    noindex: false,
   });
   function setOperationTouched(op: PublishOperation): void {
     userTouchedRef.current.operation = true;
@@ -530,6 +535,10 @@ export function BulkPublishModal({
   function setAliasDomainsTouched(v: boolean): void {
     userTouchedRef.current.aliasDomains = true;
     setAliasDomains(v);
+  }
+  function setNoindexTouched(v: boolean | null): void {
+    userTouchedRef.current.noindex = true;
+    setNoindex(v);
   }
   useEffect(() => {
     const modeChanged = prevModeRef.current !== mode;
@@ -631,6 +640,9 @@ export function BulkPublishModal({
           if (!userTouchedRef.current.aliasDomains) {
             setAliasDomains(!!m.alias_domains);
           }
+          if (!userTouchedRef.current.noindex) {
+            setNoindex(typeof m.noindex === "boolean" ? m.noindex : null);
+          }
         })
         .catch(() => {
           if (isStale()) return;
@@ -703,6 +715,9 @@ export function BulkPublishModal({
           }
           if (!userTouchedRef.current.aliasDomains) {
             setAliasDomains(!!m.alias_domains);
+          }
+          if (!userTouchedRef.current.noindex) {
+            setNoindex(typeof m.noindex === "boolean" ? m.noindex : null);
           }
         })
         .catch(() => {
@@ -1011,6 +1026,7 @@ export function BulkPublishModal({
         onSlugConflict: false,
         customPageType: false,
         aliasDomains: false,
+        noindex: false,
       };
       setOperation("create");
       setLookupKind("id");
@@ -1018,6 +1034,7 @@ export function BulkPublishModal({
       setOnSlugConflict("create");
       setCustomPageType("ordinary");
       setAliasDomains(false);
+      setNoindex(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("domainMod.clearCacheFailed"));
     }
@@ -1157,6 +1174,7 @@ export function BulkPublishModal({
         cmsTypeFilter === "wordpress" ? "ordinary" : customPageType,
       // Custom CMS only; the server ignores it for other CMS rows anyway.
       alias_domains: cmsType === "custom" && aliasDomains,
+      noindex: cmsType === "custom" ? noindex : null,
     };
 
     if (cmsType === "films") {
@@ -1329,6 +1347,46 @@ export function BulkPublishModal({
                 </span>
               </span>
             </label>
+            <div>
+              <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                {t("bulkPub.noindex")}
+              </span>
+              <div
+                className="inline-flex flex-wrap rounded-md border border-neutral-300 p-0.5 dark:border-neutral-700"
+                role="radiogroup"
+                aria-label={t("bulkPub.noindex")}
+                data-testid="bulk-publish-noindex"
+              >
+                {([
+                  [null, t("bulkPub.noindexKeep")],
+                  [false, t("bulkPub.noindexOpen")],
+                  [true, t("bulkPub.noindexClose")],
+                ] as const).map(([v, label]) => (
+                  <button
+                    key={String(v)}
+                    type="button"
+                    role="radio"
+                    aria-checked={noindex === v}
+                    onClick={() => setNoindexTouched(v)}
+                    className={
+                      "rounded px-3 py-1 text-sm font-medium transition-colors " +
+                      (noindex === v
+                        ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                        : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100")
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                {noindex === null
+                  ? t("bulkPub.noindexKeepHint")
+                  : noindex
+                  ? t("bulkPub.noindexCloseHint")
+                  : t("bulkPub.noindexOpenHint")}
+              </p>
+            </div>
           </div>
         )}
 

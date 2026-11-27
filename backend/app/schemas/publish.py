@@ -91,6 +91,11 @@ class BulkPublishRequest(BaseModel):
     # body. The server ignores it for WordPress / Films rows.
     alias_domains: bool = False
 
+    # Custom CMS only: None = don't send "noindex" (each page keeps its
+    # current setting); False = "noindex": false (open for indexing);
+    # True = "noindex": true (closed). Ignored for WordPress / Films rows.
+    noindex: bool | None = None
+
     @model_validator(mode="after")
     def _validate_mode(self) -> "BulkPublishRequest":
         if self.mode == "single":
@@ -181,6 +186,7 @@ class BulkRunSummary(BaseModel):
     on_slug_conflict: OnSlugConflict = "create"
     custom_page_type: CustomPageType = "ordinary"
     alias_domains: bool = False
+    noindex: bool | None = None
 
 
 class ByDomainStat(BaseModel):
@@ -237,6 +243,7 @@ class PublishMapping(BaseModel):
     on_slug_conflict: OnSlugConflict = "create"
     custom_page_type: CustomPageType = "ordinary"
     alias_domains: bool = False
+    noindex: bool | None = None
 
 
 class PublishDefaults(BaseModel):

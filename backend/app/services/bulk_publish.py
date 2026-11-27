@@ -623,6 +623,11 @@ async def publish_one_row(
         if alias:
             client.extra_body["alias"] = alias
 
+    # "noindex" option: open (false) / close (true) every page for indexing.
+    # None = the field isn't sent and each page keeps its current setting.
+    if domain.cms_type == "custom" and run.noindex is not None:
+        client.extra_body["noindex"] = bool(run.noindex)
+
     # ===== Create mode: optional pre-check for slug duplicates =====
     #
     # When the operator turned on `on_slug_conflict` (skip / update), we

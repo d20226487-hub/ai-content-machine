@@ -233,6 +233,22 @@ export default function RunDetailPage() {
                 {t("bulkRun.onSlugSkip")}
               </span>
             )}
+            {run.noindex === false && (
+              <span
+                className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                title={t("bulkRun.noindexOpenHint")}
+              >
+                {t("bulkRun.noindexOpen")}
+              </span>
+            )}
+            {run.noindex === true && (
+              <span
+                className="inline-flex items-center rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+                title={t("bulkRun.noindexCloseHint")}
+              >
+                {t("bulkRun.noindexClose")}
+              </span>
+            )}
             {run.alias_domains && (
               <span
                 className="inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
