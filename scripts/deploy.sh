@@ -58,5 +58,20 @@ git clean -fd -- frontend backend
 echo "==> Building images and (re)starting services"
 docker compose "${compose_args[@]}" up -d --build "$@"
 
+# Disk hygiene. Every build re-tags api/worker/web onto the new images, so the
+# previous ones become untagged ("dangling") and unused once `up -d` has
+# switched the containers over — without this they pile up on every deploy.
+#   - image prune (no -a): removes ONLY dangling images not used by any
+#     container. Tagged images (current builds, postgres, redis, caddy,
+#     traefik, other stacks' images) are never touched.
+#   - builder prune --filter until=168h: drops build cache unused for a week;
+#     recent layers stay so the next build is still fast.
+# Best-effort: a cleanup hiccup must not fail an otherwise good deploy.
+echo "==> Removing old (dangling) images and week-old build cache"
+docker image prune -f || echo "    (image prune failed — continuing)"
+docker builder prune -f --filter "until=168h" || echo "    (builder prune failed — continuing)"
+
 echo "==> Current services:"
 docker compose "${compose_args[@]}" ps
+echo "==> Docker disk usage:"
+docker system df || true

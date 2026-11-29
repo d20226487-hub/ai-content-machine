@@ -247,6 +247,21 @@ automatically before `api` and `worker` accept connections; the frontend is
 rebuilt with the current `ACM_PUBLIC_API_URL` build arg; Caddy keeps its
 volume so certs persist.
 
+It then frees disk space so repeated deploys don't fill the VPS:
+`docker image prune -f` deletes the previous build's images (left untagged
+and unused once the new containers are up — tagged images such as the
+current build, postgres, redis, caddy or Traefik are never touched), and
+`docker builder prune -f --filter until=168h` drops build cache unused for a
+week. Last, it prints `docker system df`. A manual `docker compose up -d
+--build` skips this; the next `deploy.sh` run catches up.
+
+> **Container logs** are capped per service in `docker-compose.prod.yml`
+> (json-file, 10 MB × 5). Containers outside this stack — e.g. Traefik — need
+> the same cap server-wide in `/etc/docker/daemon.json`:
+> `{"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "5"}}`,
+> then `systemctl restart docker` (restarts every container) and recreate
+> them; the default applies only to containers created after the restart.
+
 > **Why not a plain `git pull`?** The web image is built from `./frontend`
 > with `COPY . .`, so Docker bakes in whatever is on disk. `git pull` updates
 > tracked files but never deletes a file that was *removed upstream* if a
