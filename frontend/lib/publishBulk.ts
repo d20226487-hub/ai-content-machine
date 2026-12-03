@@ -47,7 +47,9 @@ export const FILMS_V2_COLUMNS: readonly string[] = [
   "Режиссер",
   "Актеры",
 ];
-export const FILMS_V2_REQUIRED: readonly string[] = ["kinopoisk_id", "Название"];
+// «Тип» too: film and serial genres share names, and without it the site may
+// file a film under «Сериалы» (its URL moves to /serial/…).
+export const FILMS_V2_REQUIRED: readonly string[] = ["kinopoisk_id", "Название", "Тип"];
 const FILMS_V2_ALIASES: Record<string, string> = {
   "kinopoisk id": "kinopoisk_id",
   "kp id": "kinopoisk_id",

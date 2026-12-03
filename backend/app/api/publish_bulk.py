@@ -111,7 +111,8 @@ async def create_bulk_publish_run(
                 detail=(
                     "Фильмы V2: the table has no column named "
                     + ", ".join(repr(m) for m in v2_missing)
-                    + " — rename or add it (the site finds and creates records by it)."
+                    + " — rename or add it (KP ID and title find the record; «Тип» picks "
+                    "film or serial genres and section)."
                 ),
             )
         payload.field_to_column = v2_map

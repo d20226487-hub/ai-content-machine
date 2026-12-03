@@ -15,8 +15,11 @@ swaps how a row becomes a request:
     matched by KP ID, otherwise by title.
   * No field mapping: the table's columns ARE the CSV columns. A column whose
     name is one of ALLOWED_COLUMNS (the developer's CSV format) is sent under
-    that header; any other column is left out. ``kinopoisk_id`` and
-    ``Название`` are required (plus the site column the run publishes by).
+    that header; any other column is left out. ``kinopoisk_id``, ``Название``
+    and ``Тип`` are required (plus the site column the run publishes by).
+    «Тип» matters beyond film vs serial: film and serial genres share names
+    (боевик = 14 for films, 701 for serials), and without it the site may
+    file a film's genres under «Сериалы» — moving the film to /serial/…
   * Like Films, an empty cell isn't sent, so an update never blanks a value
     on the site just because the table cell was empty. No ``fields[]`` — the
     developer's example request doesn't use it.
@@ -54,7 +57,7 @@ ALLOWED_COLUMNS: tuple[str, ...] = (
     "Режиссер",
     "Актеры",
 )
-REQUIRED_COLUMNS: tuple[str, ...] = ("kinopoisk_id", "Название")
+REQUIRED_COLUMNS: tuple[str, ...] = ("kinopoisk_id", "Название", "Тип")
 
 # Other spellings people use for a column -> the canonical header.
 _ALIASES = {"kinopoisk id": "kinopoisk_id", "kp id": "kinopoisk_id"}
@@ -130,7 +133,8 @@ def build_request(
     if missing:
         raise FilmsClientError(
             "Required cell is empty: " + ", ".join(missing)
-            + " (the site finds and creates records by them)."
+            + " (the site finds and creates records by KP ID / title, and «Тип» — "
+            "Фильм or Сериал — decides which genres and section the record gets)."
         )
     warnings: list[str] = []
     empty = [c for c in ALLOWED_COLUMNS if c in fields and c not in values]

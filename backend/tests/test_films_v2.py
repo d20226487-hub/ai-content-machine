@@ -56,7 +56,16 @@ def test_auto_field_map_drops_unknown_and_site_column():
 
 def test_auto_field_map_reports_missing_required():
     _, _, missing = auto_field_map([(1, "Сайт"), (2, "Название")], exclude_ids=[1])
-    assert missing == ["kinopoisk_id"]
+    assert missing == ["kinopoisk_id", "Тип"]
+
+
+def test_tip_column_is_required():
+    """Without «Тип» the site may file a film's genres under «Сериалы»."""
+    _, _, missing = auto_field_map([(1, "kinopoisk_id"), (2, "Название")])
+    assert missing == ["Тип"]
+    with pytest.raises(FilmsClientError, match="Тип"):
+        build_request("update", {"kinopoisk_id": "5437088", "Название": "Мандалорец и Грогу",
+                                 "Жанры": "фантастика, фэнтези", "Тип": "  "})
 
 
 @pytest.mark.parametrize(
@@ -117,7 +126,7 @@ async def test_publish_records_url_and_id(monkeypatch):
 @pytest.mark.asyncio
 async def test_publish_ok_without_url_has_no_default_link(monkeypatch):
     c, _ = _client(monkeypatch, {"ok": True, "data": {"created": 0, "updated": 1, "skipped": 0}})
-    r = await c.publish_post(fields={"kinopoisk_id": "1", "Название": "X"})
+    r = await c.publish_post(fields={"kinopoisk_id": "1", "Название": "X", "Тип": "Фильм"})
     assert r.ok and r.cms_post_url is None
 
 
@@ -125,7 +134,7 @@ async def test_publish_ok_without_url_has_no_default_link(monkeypatch):
 async def test_publish_skip_reason(monkeypatch):
     c, _ = _client(monkeypatch, {"ok": True, "data": {"created": 0, "updated": 0, "skipped": 1}})
     c.operation = "update"
-    r = await c.publish_post(fields={"kinopoisk_id": "1", "Название": "X"})
+    r = await c.publish_post(fields={"kinopoisk_id": "1", "Название": "X", "Тип": "Фильм"})
     assert not r.ok and "not found by KP ID or title" in r.error
 
 
