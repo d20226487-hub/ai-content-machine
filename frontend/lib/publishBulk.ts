@@ -19,7 +19,77 @@ export type OnSlugConflict = "create" | "skip" | "update";
 /** Built-in Custom CMS page type. 'ordinary' uses the domain's own endpoint +
  *  body_template; 'match' pins the hardcoded /add-sport-page endpoint + the
  *  sport field set. WordPress runs ignore this. */
-export type CustomPageType = "ordinary" | "match" | FilmsPageType;
+export type CustomPageType = "ordinary" | "match" | FilmsPageType | "films_v2";
+
+/** «Фильмы V2» (app/cms/films_v2.py). No field mapping: table columns whose
+ *  names are in FILMS_V2_COLUMNS are sent under that header, any other column
+ *  is left out. Films and serials are one record type — the site reads the
+ *  «Тип» column. Must stay in sync with the backend list. */
+export const FILMS_V2_PAGE_TYPE = "films_v2" as const;
+export const FILMS_V2_COLUMNS: readonly string[] = [
+  "№",
+  "kinopoisk_id",
+  "Название",
+  "Оригинальное название",
+  "Год",
+  "Рейтинг КП",
+  "Рейтинг IMDb",
+  "Тип",
+  "Жанры",
+  "Страны",
+  "Премьера",
+  "IMDb ID",
+  "Возраст",
+  "Длительность, мин",
+  "Описание",
+  "Постер (малый)",
+  "Постер",
+  "Режиссер",
+  "Актеры",
+];
+export const FILMS_V2_REQUIRED: readonly string[] = ["kinopoisk_id", "Название"];
+const FILMS_V2_ALIASES: Record<string, string> = {
+  "kinopoisk id": "kinopoisk_id",
+  "kp id": "kinopoisk_id",
+};
+const normV2 = (n: string) => n.split(/\s+/).filter(Boolean).join(" ").toLocaleLowerCase();
+const FILMS_V2_CANON = new Map<string, string>([
+  ...FILMS_V2_COLUMNS.map((c) => [normV2(c), c] as [string, string]),
+  ...Object.entries(FILMS_V2_ALIASES).map(([k, v]) => [normV2(k), v] as [string, string]),
+]);
+
+export function filmsV2Canonical(name: string): string | null {
+  return FILMS_V2_CANON.get(normV2(name ?? "")) ?? null;
+}
+
+/** Which table columns a «Фильмы V2» run sends. Mirrors auto_field_map in
+ *  app/cms/films_v2.py: first column per header wins, the site column is
+ *  never sent, kinopoisk_id + Название are required. */
+export function filmsV2AutoMap(
+  columns: readonly { id: number; name: string }[],
+  siteColumnId: number | null,
+): {
+  map: Record<string, number>;
+  sent: { name: string; header: string }[];
+  dropped: string[];
+  missing: string[];
+} {
+  const map: Record<string, number> = {};
+  const sent: { name: string; header: string }[] = [];
+  const dropped: string[] = [];
+  for (const c of columns) {
+    if (c.id === siteColumnId) continue;
+    const header = filmsV2Canonical(c.name);
+    if (!header || header in map) {
+      dropped.push(c.name);
+      continue;
+    }
+    map[header] = c.id;
+    sent.push({ name: c.name, header });
+  }
+  const missing = FILMS_V2_REQUIRED.filter((h) => !(h in map));
+  return { map, sent, dropped, missing };
+}
 
 /** Films CMS record types — what a Films run publishes. Stored in the same
  *  ``custom_page_type`` field as Custom CMS page types (a run targets one kind

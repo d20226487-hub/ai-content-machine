@@ -330,6 +330,24 @@ class FilmsClient(CmsClient):
         returns no url, but the page is simply the site's root."""
         return f"{self.base_url}/" if self.page_type == HOMEPAGE else None
 
+    def _build(self, fields: dict[str, Any]) -> tuple[dict[str, Any], str, list[str]]:
+        """One row -> ``(form, csv_text, warnings)``. Overridden by «Фильмы V2»
+        (app/cms/films_v2.py), which shares everything else in this client."""
+        return build_request(self.page_type, self.operation, fields)
+
+    def _skip_reason(self) -> str:
+        """Why the site skipped the row, when it reports only counters."""
+        return {
+            NEWS: (
+                "Skipped: the film already exists (Create only adds new ones)."
+                if self.operation == "create"
+                else "Skipped: film not found by Kinopoisk ID or exact title."
+            ),
+            CATEGORY: "Skipped: category not found by ID, slug or name.",
+            COMMENT: "Skipped: film not found by URL or exact title.",
+            HOMEPAGE: "Skipped: the site did not update its homepage.",
+        }[self.page_type]
+
     @property
     def endpoint(self) -> str:
         return f"{self.base_url}{ENDPOINT_PATH}"
@@ -376,7 +394,7 @@ class FilmsClient(CmsClient):
         profile_name: str | None = None,
     ) -> PublishResult:
         try:
-            form, csv_text, warnings = build_request(self.page_type, self.operation, fields)
+            form, csv_text, warnings = self._build(fields)
         except FilmsClientError as e:
             return PublishResult(
                 ok=False, status_code=None, payload_sent={}, response_json=None,
@@ -461,16 +479,7 @@ class FilmsClient(CmsClient):
             # No per-record answer: fall back to the aggregate counters.
             if not done:
                 if skipped:
-                    reason = {
-                        NEWS: (
-                            "Skipped: the film already exists (Create only adds new ones)."
-                            if self.operation == "create"
-                            else "Skipped: film not found by Kinopoisk ID or exact title."
-                        ),
-                        CATEGORY: "Skipped: category not found by ID, slug or name.",
-                        COMMENT: "Skipped: film not found by URL or exact title.",
-                        HOMEPAGE: "Skipped: the site did not update its homepage.",
-                    }[self.page_type]
+                    reason = self._skip_reason()
                 else:
                     # No created, no updated, nothing skipped either: the import
                     # accepted the file and reported no change at all.

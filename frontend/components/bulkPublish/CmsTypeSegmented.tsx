@@ -17,7 +17,7 @@ import type { CmsType } from "@/lib/domains";
 export function CmsTypeSegmented({
   value,
   onChange,
-  options = ["wordpress", "custom", "films"],
+  options = ["wordpress", "custom", "films", "films_v2"],
 }: {
   value: CmsType;
   onChange: (v: CmsType) => void;
@@ -30,18 +30,20 @@ export function CmsTypeSegmented({
     wordpress: t("bulkPub.cmsTypeWordPress"),
     custom: t("bulkPub.cmsTypeCustom"),
     films: t("bulkPub.cmsTypeFilms"),
+    films_v2: t("bulkPub.cmsTypeFilmsV2"),
   };
   const hint: Record<CmsType, string> = {
     wordpress: t("bulkPub.cmsTypeWordPressHint"),
     custom: t("bulkPub.cmsTypeCustomHint"),
     films: t("bulkPub.cmsTypeFilmsHint"),
+    films_v2: t("bulkPub.cmsTypeFilmsV2Hint"),
   };
   return (
     <div>
       <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
         {t("bulkPub.cmsType")}
       </span>
-      <div className="inline-flex rounded-md border border-neutral-300 p-0.5 dark:border-neutral-700">
+      <div className="inline-flex flex-wrap rounded-md border border-neutral-300 p-0.5 dark:border-neutral-700">
         {options.map((c) => (
           <button
             key={c}

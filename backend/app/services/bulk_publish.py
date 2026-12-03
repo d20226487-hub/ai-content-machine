@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cms.custom_page_types import merged_custom_config
 from app.cms.films import is_films_page_type
+from app.cms.films_v2 import is_films_v2_page_type
 from app.cms.registry import UnsupportedCms, get_cms_client
 from app.db.models import (
     BulkPublishRun,
@@ -486,7 +487,7 @@ async def publish_one_row(
     # already rejected upsert/non-WP combinations at run creation; this
     # catches the case where a domain's cms_type changes between creation
     # and the worker picking up the row.
-    if run.operation == "upsert" and domain.cms_type not in ("custom", "films"):
+    if run.operation == "upsert" and domain.cms_type not in ("custom", "films", "films_v2"):
         await _record_failure(
             db,
             run=run,
@@ -504,18 +505,27 @@ async def publish_one_row(
     # so a mismatch is a per-row failure with a readable reason rather than a
     # request shaped for the wrong API.
     films_run = is_films_page_type(run.custom_page_type)
-    if films_run != (domain.cms_type == "films"):
+    v2_run = is_films_v2_page_type(run.custom_page_type)
+    expected_cms = "films" if films_run else "films_v2" if v2_run else None
+    site_label = {"films": "a Films site", "films_v2": "a Фильмы V2 site"}
+    if (expected_cms or domain.cms_type in site_label) and expected_cms != domain.cms_type:
+        if expected_cms:
+            msg = (
+                f"Domain {domain.name!r} is {domain.cms_type}, not "
+                f"{site_label[expected_cms]} — this run publishes "
+                + ("Films pages." if films_run else "Фильмы V2 records.")
+            )
+        else:
+            msg = (
+                f"Domain {domain.name!r} is {site_label[domain.cms_type]}; pick "
+                + ("a Films page type" if domain.cms_type == "films" else "Фильмы V2")
+                + " to publish to it."
+            )
         await _record_failure(
             db,
             run=run,
             row_id=row_id,
-            error=(
-                f"Domain {domain.name!r} is {domain.cms_type}, not a Films site — "
-                "this run publishes Films pages."
-                if films_run
-                else f"Domain {domain.name!r} is a Films site; pick a Films page "
-                "type to publish to it."
-            ),
+            error=msg,
             domain_id_override=domain.id,
         )
         return "failed"

@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_role
 from app.cms.films import is_films_page_type
+from app.cms.films_v2 import auto_field_map, is_films_v2_page_type
 from app.db.models import (
     BulkPublishRun,
     BulkTable,
@@ -83,6 +84,38 @@ async def create_bulk_publish_run(
     if table is None:
         raise HTTPException(status_code=404, detail="Table not found")
 
+    # «Фильмы V2» has no field mapping: the table's columns ARE the CSV
+    # columns. Built here from the column names (whatever the caller sent is
+    # ignored) — allowed names only, the site column excluded, kinopoisk_id +
+    # Название required. Always multi mode: rows go to the site in their
+    # site column.
+    if is_films_v2_page_type(payload.custom_page_type):
+        if payload.mode != "multi" or payload.domain_column_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Фильмы V2 publishes by the table's site column (multi-site mode).",
+            )
+        cols = (
+            await db.execute(
+                select(BulkTableColumn.id, BulkTableColumn.name)
+                .where(BulkTableColumn.table_id == table.id)
+                .order_by(BulkTableColumn.position)
+            )
+        ).all()
+        v2_map, _dropped, v2_missing = auto_field_map(
+            [(c.id, c.name) for c in cols], exclude_ids=[payload.domain_column_id]
+        )
+        if v2_missing:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Фильмы V2: the table has no column named "
+                    + ", ".join(repr(m) for m in v2_missing)
+                    + " — rename or add it (the site finds and creates records by it)."
+                ),
+            )
+        payload.field_to_column = v2_map
+
     if not payload.field_to_column:
         raise HTTPException(
             status_code=400,
@@ -115,6 +148,14 @@ async def create_bulk_publish_run(
                     f"for Films domains; {domain.name!r} is {domain.cms_type}."
                 ),
             )
+        if domain.cms_type == "films_v2":
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"{domain.name!r} is a Фильмы V2 site — publish with the "
+                    "Фильмы V2 type (by the table's site column)."
+                ),
+            )
         if domain.cms_type == "films" and not films_type:
             raise HTTPException(
                 status_code=400,
@@ -140,7 +181,7 @@ async def create_bulk_publish_run(
         # gets a clear rejection instead of every row failing one by one.
         # Multi mode validates per-row in resolve_row_target since each row
         # may point at a different cms_type.
-        if payload.operation == "upsert" and domain.cms_type not in ("custom", "films"):
+        if payload.operation == "upsert" and domain.cms_type not in ("custom", "films", "films_v2"):
             raise HTTPException(
                 status_code=400,
                 detail=(
@@ -277,7 +318,9 @@ async def create_bulk_publish_run(
     # per-site language list. Drop whatever the caller sent (a saved mapping
     # from another CMS, or an API client) so the run and its rows don't show a
     # language that had no effect on anything.
-    if is_films_page_type(payload.custom_page_type):
+    if is_films_page_type(payload.custom_page_type) or is_films_v2_page_type(
+        payload.custom_page_type
+    ):
         run_language: str | None = None
         language_column_id = None
     else:

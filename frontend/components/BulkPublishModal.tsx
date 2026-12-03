@@ -11,6 +11,7 @@ import { CustomCmsActionPanel } from "@/components/bulkPublish/CustomCmsActionPa
 import { CustomPageTypeSelector } from "@/components/bulkPublish/CustomPageTypeSelector";
 import { FieldMapping } from "@/components/bulkPublish/FieldMapping";
 import { FilmsPanel } from "@/components/bulkPublish/FilmsPanel";
+import { FilmsV2Panel } from "@/components/bulkPublish/FilmsV2Panel";
 import { LanguageSync } from "@/components/bulkPublish/LanguageSync";
 import { MultiModeSection } from "@/components/bulkPublish/MultiModeSection";
 import { RowFilter } from "@/components/bulkPublish/RowFilter";
@@ -35,6 +36,8 @@ import {
   getMappingSingle,
   FILMS_FIELDS,
   FILMS_OPERATIONS,
+  FILMS_V2_PAGE_TYPE,
+  filmsV2AutoMap,
   isFilmsPageType,
   MATCH_PAGE_FIELDS,
   type BulkPublishPayload,
@@ -240,6 +243,9 @@ export function BulkPublishModal({
       if (!FILMS_OPERATIONS.films_news.includes(operation)) {
         setOperation(FILMS_OPERATIONS.films_news[0]);
       }
+    } else if (next === "films_v2") {
+      // One page type (films + serials); every operation is offered.
+      setCustomPageType(FILMS_V2_PAGE_TYPE);
     } else {
       setCustomPageType("ordinary");
     }
@@ -250,6 +256,15 @@ export function BulkPublishModal({
   // Films page type on a non-Films run or vice versa.
   useEffect(() => {
     const films = isFilmsPageType(customPageType);
+    // «Фильмы V2» has exactly one page type, and nothing else uses it.
+    if (cmsTypeFilter === "films_v2") {
+      if (customPageType !== FILMS_V2_PAGE_TYPE) setCustomPageType(FILMS_V2_PAGE_TYPE);
+      return;
+    }
+    if (customPageType === FILMS_V2_PAGE_TYPE) {
+      setCustomPageType(cmsTypeFilter === "films" ? "films_news" : "ordinary");
+      return;
+    }
     if (cmsTypeFilter === "films" && !films) setCustomPageType("films_news");
     else if (cmsTypeFilter !== "films" && films) setCustomPageType("ordinary");
     // Same for the operation: auto-detection and saved mappings can land on
@@ -680,6 +695,12 @@ export function BulkPublishModal({
           if (savedFilms && !userTouchedRef.current.customPageType) {
             setCmsTypeFilter("films");
           }
+          if (
+            m.custom_page_type === FILMS_V2_PAGE_TYPE &&
+            !userTouchedRef.current.customPageType
+          ) {
+            setCmsTypeFilter("films_v2");
+          }
           const restoredType = restorePageTypeAndOperation(
             m,
             savedFilms && !userTouchedRef.current.customPageType
@@ -746,6 +767,18 @@ export function BulkPublishModal({
     }
     // Mapping / filters / back-fill stay (intentional — soft preserve).
   }
+
+  // Films runs always go to several sites (the table's site column), so the
+  // single/multi switch is hidden for Films and the mode pinned to multi —
+  // whichever way the dialog lands on Films (manual flip, table detection,
+  // a remembered Films mapping).
+  useEffect(() => {
+    if ((cmsTypeFilter === "films" || cmsTypeFilter === "films_v2") && mode !== "multi") {
+      onModeChange("multi");
+    }
+    // onModeChange is a plain function re-created each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmsTypeFilter, mode]);
 
   // ---- Lightweight per-column values for the previews ----
   //
@@ -1090,6 +1123,19 @@ export function BulkPublishModal({
         }
       }
     }
+    // «Фильмы V2»: no mapping — the columns named like the API's CSV headers
+    // are sent. Same rule as the server (which rebuilds this map itself).
+    let filmsV2Map: Record<string, number> | null = null;
+    if (cmsType === "films_v2") {
+      // The Start button is disabled until a site column is picked.
+      if (domainColumnId === "") return;
+      const v2 = filmsV2AutoMap(table.columns, Number(domainColumnId));
+      if (v2.missing.length > 0) {
+        setError(t("bulkPub.filmsV2Missing", { cols: v2.missing.join(", ") }));
+        return;
+      }
+      filmsV2Map = v2.map;
+    }
     if (operation === "update" && cmsType === "wordpress") {
       // WP update path uses find_post → PATCH, needs the lookup column.
       if (lookupColumnId === "") {
@@ -1122,12 +1168,16 @@ export function BulkPublishModal({
     // softer ("title" doesn't have to be set when you're patching just the
     // content) but we still want the user to have mapped at least one field
     // worth sending.
-    if (operation === "update" && Object.keys(fieldToColumn).length === 0) {
+    if (
+      !filmsV2Map &&
+      operation === "update" &&
+      Object.keys(fieldToColumn).length === 0
+    ) {
       setError(t("bulkPub.updateMapAtLeastOne"));
       return;
     }
     const missing =
-      operation === "create"
+      !filmsV2Map && operation === "create"
         ? slots.filter((s) => s.required && fieldToColumn[s.key] == null)
         : [];
     if (missing.length > 0) {
@@ -1160,11 +1210,11 @@ export function BulkPublishModal({
       mode,
       // Films sites have no language (their import API has no such field),
       // so a run never carries one — the server drops it too.
-      language: cmsType === "films" ? null : language,
+      language: cmsType === "films" || cmsType === "films_v2" ? null : language,
       row_filter: rowFilter,
       selection,
       cell_filter: cellFilter,
-      field_to_column: fieldToColumn,
+      field_to_column: filmsV2Map ?? fieldToColumn,
       back_fill,
       save_mapping: saveMapping,
       operation,
@@ -1177,7 +1227,7 @@ export function BulkPublishModal({
       noindex: cmsType === "custom" ? noindex : null,
     };
 
-    if (cmsType === "films") {
+    if (cmsType === "films" || cmsType === "films_v2") {
       // The site resolves existing records itself — no lookup_* and no
       // slug-conflict pre-check (that's a WordPress REST feature).
     } else if (operation === "update" && lookupColumnId !== "") {
@@ -1258,7 +1308,9 @@ export function BulkPublishModal({
             and filters the single-mode domain picker. */}
         <CmsTypeSegmented value={cmsTypeFilter} onChange={onCmsTypeFilterChange} />
 
-        {/* Mode toggle */}
+        {/* Mode toggle — hidden for Films, which always publishes in multi
+            mode (see the pinning effect). */}
+        {cmsTypeFilter !== "films" && cmsTypeFilter !== "films_v2" && (
         <div>
           <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
             {t("bulkPub.mode")}
@@ -1284,6 +1336,7 @@ export function BulkPublishModal({
             {mode === "single" ? t("bulkPub.modeSingleHint") : t("bulkPub.modeMultiHint")}
           </p>
         </div>
+        )}
 
         {/* CMS-specific operation panel. WP shows operation + conflict +
             lookup; Custom shows a placeholder until the action-injection
@@ -1294,6 +1347,13 @@ export function BulkPublishModal({
             onPageTypeChange={onCustomPageTypeChange}
             operation={operation}
             onOperationChange={setOperationTouched}
+          />
+        ) : cmsTypeFilter === "films_v2" ? (
+          <FilmsV2Panel
+            operation={operation}
+            onOperationChange={setOperationTouched}
+            columns={table.columns}
+            siteColumnId={domainColumnId === "" ? null : Number(domainColumnId)}
           />
         ) : cmsTypeFilter === "wordpress" ? (
           <WordPressOperationPanel
@@ -1416,7 +1476,7 @@ export function BulkPublishModal({
             languageColumnId={languageColumnId}
             onLanguageColumnIdChange={setLanguageColumnId}
             columns={eligibleColumns}
-            domainOnly={cmsTypeFilter === "films"}
+            domainOnly={cmsTypeFilter === "films" || cmsTypeFilter === "films_v2"}
           />
         )}
 
@@ -1439,14 +1499,18 @@ export function BulkPublishModal({
 
         {(mode === "multi" || selected) && (
           <div className="space-y-4 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-            <FieldMapping
-              slots={slots}
-              fieldToColumn={fieldToColumn}
-              onSlotChange={setSlot}
-              columns={eligibleColumns}
-              onClear={onClear}
-              emptyMessage={mappingEmptyMessage}
-            />
+            {/* «Фильмы V2» has no mapping: its panel above shows which
+                columns are sent. */}
+            {cmsTypeFilter !== "films_v2" && (
+              <FieldMapping
+                slots={slots}
+                fieldToColumn={fieldToColumn}
+                onSlotChange={setSlot}
+                columns={eligibleColumns}
+                onClear={onClear}
+                emptyMessage={mappingEmptyMessage}
+              />
+            )}
             {/* All three CMS types report the touched record's id + link
                 (Films via urls[] in the import response). */}
             <BackFill

@@ -353,7 +353,8 @@ export function DomainModal({ domain, onClose, onSaved, defaultFolderId }: Props
       credentials: creds,
       // Films sites have no languages (the import API has none); the "en"
       // fallback is for the other CMSes, where an empty list is a mistake.
-      languages: cmsType === "films" ? [] : langs.length > 0 ? langs : ["en"],
+      languages:
+        cmsType === "films" || cmsType === "films_v2" ? [] : langs.length > 0 ? langs : ["en"],
       multilingual_plugin: cmsType === "wordpress" ? multilingualPlugin : "none",
       custom_config,
       publish_config,
@@ -434,9 +435,12 @@ export function DomainModal({ domain, onClose, onSaved, defaultFolderId }: Props
               {cmsType === "films" && (
                 <option value="films">{t("domainMod.cmsFilms")}</option>
               )}
+              {cmsType === "films_v2" && (
+                <option value="films_v2">{t("domainMod.cmsFilmsV2")}</option>
+              )}
             </select>
           </Field>
-          {cmsType !== "films" && (
+          {cmsType !== "films" && cmsType !== "films_v2" && (
             <Field label={t("domainMod.fieldLanguages")}>
               <input
                 value={languagesText}
@@ -448,9 +452,11 @@ export function DomainModal({ domain, onClose, onSaved, defaultFolderId }: Props
           )}
         </div>
 
-        {cmsType === "films" && (
+        {(cmsType === "films" || cmsType === "films_v2") && (
           <p className="rounded-md bg-neutral-50 px-3 py-2 text-xs text-neutral-600 dark:bg-neutral-800/50 dark:text-neutral-400">
-            {t("domainMod.filmsSharedCreds")}
+            {cmsType === "films_v2"
+              ? t("domainMod.filmsV2SharedCreds")
+              : t("domainMod.filmsSharedCreds")}
           </p>
         )}
 

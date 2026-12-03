@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.ssrf import UnsafeUrlError, validate_saved_url
 
-CmsType = Literal["wordpress", "custom", "films"]
+CmsType = Literal["wordpress", "custom", "films", "films_v2"]
 AuthType = Literal["wp_app_password", "bearer", "api_key_header", "basic_auth"]
 MultilingualPlugin = Literal["none", "polylang", "wpml"]
 
@@ -365,8 +365,9 @@ class SimpleDomainImport(BaseModel):
     folder_id: int | None = None
     # 'custom' = ``domain - langs`` lines stamped from the Custom CMS defaults;
     # 'films' = bare domains stamped from the Films defaults (no languages —
-    # the Films import API has no language concept).
-    cms_type: Literal["custom", "films"] = "custom"
+    # the Films import API has no language concept); 'films_v2' = the same for
+    # «Фильмы V2» sites, stamped from the Films V2 defaults.
+    cms_type: Literal["custom", "films", "films_v2"] = "custom"
 
 
 class SimpleDomainImportResult(BaseModel):

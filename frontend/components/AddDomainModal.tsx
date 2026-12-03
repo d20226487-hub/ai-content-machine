@@ -45,7 +45,7 @@ export function AddDomainModal({
 }) {
   const { t } = useT();
   const [step, setStep] = useState<"choose" | "paste">("choose");
-  const [cms, setCms] = useState<"custom" | "films" | "wordpress">("custom");
+  const [cms, setCms] = useState<"custom" | "films" | "films_v2" | "wordpress">("custom");
 
   const [text, setText] = useState("");
   const [updateExisting, setUpdateExisting] = useState(false);
@@ -63,7 +63,7 @@ export function AddDomainModal({
     if (step !== "paste") return;
     setDefaults(null);
     const load =
-      cms === "films"
+      cms === "films" || cms === "films_v2"
         ? getFilmsDefaults().then((d) => ({
             configured: d.credentials_configured,
             endpoint: d.endpoint_path,
@@ -74,7 +74,7 @@ export function AddDomainModal({
           }));
     load.then(setDefaults).catch(() => setDefaults(null));
   }, [step, cms]);
-  const isFilms = cms === "films";
+  const isFilms = cms === "films" || cms === "films_v2";
 
   function proceed() {
     if (cms === "wordpress") {
@@ -93,7 +93,7 @@ export function AddDomainModal({
         text,
         updateExisting,
         folderId,
-        isFilms ? "films" : "custom",
+        cms === "films_v2" ? "films_v2" : isFilms ? "films" : "custom",
       );
       setResult(r);
       if (r.created > 0 || r.updated > 0) onImported(r);
@@ -120,6 +120,7 @@ export function AddDomainModal({
               [
                 { key: "custom", label: t("addDomain.custom"), hint: t("addDomain.customHint") },
                 { key: "films", label: t("addDomain.films"), hint: t("addDomain.filmsHint") },
+                { key: "films_v2", label: t("addDomain.filmsV2"), hint: t("addDomain.filmsV2Hint") },
                 { key: "wordpress", label: t("addDomain.wordpress"), hint: t("addDomain.wordpressHint") },
               ] as const
             ).map((opt) => (

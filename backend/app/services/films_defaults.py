@@ -16,6 +16,9 @@ everywhere". Only ``credentials_encrypted`` + ``auth_type`` are touched.
 
 Credentials are stored encrypted as ``login:password`` (the form the client's
 basic-auth header expects); the password is never returned.
+
+«Фильмы V2» sites (``cms_type='films_v2'``) use this same account: they are
+counted, stamped on bulk add and re-stamped here like Films sites.
 """
 from __future__ import annotations
 
@@ -33,6 +36,8 @@ from app.services.app_settings_cache import invalidate
 
 CONFIG_KEY = "films_defaults"
 AUTH_TYPE = "basic_auth"
+# Domain types that share this account.
+CMS_TYPES: tuple[str, ...] = ("films", "films_v2")
 
 
 async def _read_raw(db: AsyncSession) -> dict[str, Any]:
@@ -56,7 +61,7 @@ async def _domain_count(db: AsyncSession) -> int:
     return (
         await db.execute(
             select(func.count(Domain.id)).where(
-                Domain.cms_type == "films", Domain.deleted_at.is_(None)
+                Domain.cms_type.in_(CMS_TYPES), Domain.deleted_at.is_(None)
             )
         )
     ).scalar_one()
@@ -111,7 +116,7 @@ async def update_defaults(
         rows = (
             await db.execute(
                 select(Domain).where(
-                    Domain.cms_type == "films", Domain.deleted_at.is_(None)
+                    Domain.cms_type.in_(CMS_TYPES), Domain.deleted_at.is_(None)
                 )
             )
         ).scalars().all()

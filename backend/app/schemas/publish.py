@@ -37,6 +37,8 @@ CustomPageType = Literal[
     # Films CMS record types (app/cms/films.py) — same column, since a run
     # targets exactly one kind of page whichever CMS it is.
     "films_news", "films_category", "films_homepage", "films_comment",
+    # «Фильмы V2» (app/cms/films_v2.py): films and serials, one record type.
+    "films_v2",
 ]
 
 

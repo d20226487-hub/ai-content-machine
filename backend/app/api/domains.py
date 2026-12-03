@@ -204,10 +204,13 @@ async def list_domains_picker(
 
     if cms_type:
         ct = cms_type.strip().lower()
-        if ct not in ("wordpress", "custom", "films"):
+        if ct not in ("wordpress", "custom", "films", "films_v2"):
             raise HTTPException(
                 status_code=400,
-                detail=f"cms_type must be 'wordpress', 'custom' or 'films' (got {ct!r}).",
+                detail=(
+                    "cms_type must be 'wordpress', 'custom', 'films' or "
+                    f"'films_v2' (got {ct!r})."
+                ),
             )
         base = base.where(Domain.cms_type == ct)
         count_base = count_base.where(Domain.cms_type == ct)
@@ -297,10 +300,13 @@ async def list_domains_picker_ids(
 
     if cms_type:
         ct = cms_type.strip().lower()
-        if ct not in ("wordpress", "custom", "films"):
+        if ct not in ("wordpress", "custom", "films", "films_v2"):
             raise HTTPException(
                 status_code=400,
-                detail=f"cms_type must be 'wordpress', 'custom' or 'films' (got {ct!r}).",
+                detail=(
+                    "cms_type must be 'wordpress', 'custom', 'films' or "
+                    f"'films_v2' (got {ct!r})."
+                ),
             )
         base = base.where(Domain.cms_type == ct)
 
@@ -1306,9 +1312,10 @@ async def bulk_simple_import(
     Without the flag it's reported as skipped, so a re-paste can't silently
     overwrite hand-tuned sites. Per-line failures never abort the batch.
     """
-    is_films = payload.cms_type == "films"
+    is_films = payload.cms_type in ("films", "films_v2")
     cfg = None
     if is_films:
+        # Films and Фильмы V2 sites share one account (Settings → Publishing).
         creds = await films_defaults.effective_credentials(db)
         auth_type = films_defaults.AUTH_TYPE
     else:
@@ -1421,14 +1428,21 @@ async def bulk_simple_import(
                 )
                 result.skipped += 1
                 continue
-            if existing.cms_type != payload.cms_type:
+            films_family = {"films", "films_v2"}
+            if existing.cms_type != payload.cms_type and not (
+                existing.cms_type in films_family and payload.cms_type in films_family
+            ):
                 # Never convert a site between CMS types as a side effect of a
-                # paste — that would wipe its config for the other type.
+                # paste — that would wipe its config for the other type. The
+                # exception is Films <-> Фильмы V2: the same sites on a newer
+                # import API, whose only config is the shared credentials
+                # re-stamped right below.
                 result.errors.append(
                     {"line": idx, "detail": f"Already exists as {existing.cms_type}: {host}"}
                 )
                 result.skipped += 1
                 continue
+            existing.cms_type = payload.cms_type
             existing.languages = langs
             existing.custom_config = cfg.model_dump() if cfg else None
             existing.auth_type = auth_type
@@ -1617,7 +1631,7 @@ def _validate_payload(
                 "or 'basic_auth'"
             ),
         )
-    if cms_type == "films" and auth_type != "basic_auth":
+    if cms_type in ("films", "films_v2") and auth_type != "basic_auth":
         raise HTTPException(
             status_code=400,
             detail="Films domains must use auth_type='basic_auth'",

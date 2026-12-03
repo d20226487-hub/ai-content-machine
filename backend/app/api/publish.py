@@ -133,6 +133,7 @@ async def set_films_defaults(
     return await films_defaults.update_defaults(db, payload, actor.id)
 
 
+
 @router.post("/single", response_model=PublishJobDetail, status_code=status.HTTP_202_ACCEPTED)
 async def publish_single(
     payload: PublishSingleRequest,
@@ -151,7 +152,7 @@ async def publish_single(
     if domain is None or domain.deleted_at is not None:
         # Trashed domains are not pickable as publish targets.
         raise HTTPException(status_code=404, detail="Domain not found")
-    if domain.cms_type == "films":
+    if domain.cms_type in ("films", "films_v2"):
         # The Films import API takes table-shaped rows (film / category /
         # comment); there's no single-article shape to map a library item to.
         raise HTTPException(
@@ -499,7 +500,7 @@ def _build_curl_preview(
     if not isinstance(body, dict) or "__fields" in body or domain is None:
         return None
 
-    if domain.cms_type == "films":
+    if domain.cms_type in ("films", "films_v2"):
         return _build_films_curl_preview(body, domain)
 
     base = (domain.base_url or "").rstrip("/")
