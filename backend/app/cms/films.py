@@ -55,10 +55,15 @@ NEWS = "films_news"
 CATEGORY = "films_category"
 COMMENT = "films_comment"
 HOMEPAGE = "films_homepage"
-PAGE_TYPES: tuple[str, ...] = (NEWS, CATEGORY, HOMEPAGE, COMMENT)
+# «Фильмы V2»: films and serials through the newer import (record_type=film),
+# columns sent as they are. Built by app/cms/films_v2.py (FilmsV2Client); it is
+# a Films page type so any Films site takes it.
+V2 = "films_v2"
+PAGE_TYPES: tuple[str, ...] = (NEWS, CATEGORY, HOMEPAGE, COMMENT, V2)
 
 _RECORD_TYPE = {
     NEWS: "news", CATEGORY: "category", HOMEPAGE: "homepage", COMMENT: "comment",
+    V2: "film",
 }
 
 # Operations each page type allows. Category is update-only and comments are
@@ -68,6 +73,7 @@ SUPPORTED_OPERATIONS: dict[str, tuple[str, ...]] = {
     CATEGORY: ("update",),
     HOMEPAGE: ("update",),
     COMMENT: ("create",),
+    V2: ("create", "update", "upsert"),
 }
 
 # Bulk operation -> the API's `mode` (news only).
@@ -141,6 +147,7 @@ FIELDS_BY_PAGE_TYPE: dict[str, tuple[FilmField, ...]] = {
     CATEGORY: CATEGORY_FIELDS,
     HOMEPAGE: HOMEPAGE_FIELDS,
     COMMENT: COMMENT_FIELDS,
+    V2: (),  # no mapping slots: the table's own columns are sent
 }
 
 # Rough "is this HTML?" check for fields the site renders as markup.
@@ -164,6 +171,9 @@ def build_request(
     """
     if page_type not in PAGE_TYPES:
         raise FilmsClientError(f"Unknown Films page type {page_type!r}.")
+    if page_type == V2:
+        # Never reached in practice: the registry hands V2 runs FilmsV2Client.
+        raise FilmsClientError("Фильмы V2 rows are built by FilmsV2Client.")
     allowed = SUPPORTED_OPERATIONS[page_type]
     if operation not in allowed:
         raise FilmsClientError(

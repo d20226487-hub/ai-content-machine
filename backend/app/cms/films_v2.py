@@ -4,6 +4,8 @@ Same endpoint and transport as Films (``POST {base}/import/api.php``, basic
 auth, multipart ``csv_file``), so the client reuses FilmsClient and only
 swaps how a row becomes a request:
 
+  * A Films page type (not a separate kind of site): any Films domain takes
+    it, with the Films login and rate limits.
   * ``record_type=film`` for every row. Films and serials are one record type;
     the site tells them apart by the CSV's own «Тип» column ("Фильм" /
     "Сериал").
@@ -25,9 +27,8 @@ import csv
 import io
 from typing import Any, Iterable
 
-from app.cms.films import FilmsClient, FilmsClientError
+from app.cms.films import V2 as PAGE_TYPE, FilmsClient, FilmsClientError
 
-PAGE_TYPE = "films_v2"
 RECORD_TYPE = "film"
 
 # The developer's CSV header, in order. Column names are matched to these
@@ -148,9 +149,10 @@ def build_request(
 
 
 class FilmsV2Client(FilmsClient):
-    """FilmsClient transport + response handling, V2 request shape."""
+    """FilmsClient transport + response handling, V2 request shape. Used for
+    Films sites when the run's page type is «Фильмы V2»."""
 
-    cms_type = "films_v2"
+    cms_type = "films"
 
     def __init__(
         self, *, base_url: str, credentials: str | None, operation: str = "create"

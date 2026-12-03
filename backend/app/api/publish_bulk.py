@@ -148,14 +148,6 @@ async def create_bulk_publish_run(
                     f"for Films domains; {domain.name!r} is {domain.cms_type}."
                 ),
             )
-        if domain.cms_type == "films_v2":
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"{domain.name!r} is a Фильмы V2 site — publish with the "
-                    "Фильмы V2 type (by the table's site column)."
-                ),
-            )
         if domain.cms_type == "films" and not films_type:
             raise HTTPException(
                 status_code=400,
@@ -181,7 +173,7 @@ async def create_bulk_publish_run(
         # gets a clear rejection instead of every row failing one by one.
         # Multi mode validates per-row in resolve_row_target since each row
         # may point at a different cms_type.
-        if payload.operation == "upsert" and domain.cms_type not in ("custom", "films", "films_v2"):
+        if payload.operation == "upsert" and domain.cms_type not in ("custom", "films"):
             raise HTTPException(
                 status_code=400,
                 detail=(

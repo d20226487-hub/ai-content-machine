@@ -223,9 +223,7 @@ async def resolve_for_domain(
     db: AsyncSession, domain: Domain
 ) -> DomainRateLimits:
     """Effective rate-limit values for one domain (override → global → fallback)."""
-    # «Фильмы V2» sites share the Films defaults (same import endpoint).
-    cms = "films" if domain.cms_type == "films_v2" else domain.cms_type
-    g = await load_defaults(db, cms)
+    g = await load_defaults(db, domain.cms_type)
 
     def pick(override: object, default: object) -> object:
         return default if override is None else override

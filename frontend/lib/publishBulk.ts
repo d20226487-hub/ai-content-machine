@@ -19,12 +19,12 @@ export type OnSlugConflict = "create" | "skip" | "update";
 /** Built-in Custom CMS page type. 'ordinary' uses the domain's own endpoint +
  *  body_template; 'match' pins the hardcoded /add-sport-page endpoint + the
  *  sport field set. WordPress runs ignore this. */
-export type CustomPageType = "ordinary" | "match" | FilmsPageType | "films_v2";
+export type CustomPageType = "ordinary" | "match" | FilmsPageType;
 
-/** «Фильмы V2» (app/cms/films_v2.py). No field mapping: table columns whose
- *  names are in FILMS_V2_COLUMNS are sent under that header, any other column
- *  is left out. Films and serials are one record type — the site reads the
- *  «Тип» column. Must stay in sync with the backend list. */
+/** «Фильмы V2» — a Films page type (app/cms/films_v2.py). No field mapping:
+ *  table columns whose names are in FILMS_V2_COLUMNS are sent under that
+ *  header, any other column is left out. Films and serials are one record
+ *  type — the site reads the «Тип» column. Keep in sync with the backend. */
 export const FILMS_V2_PAGE_TYPE = "films_v2" as const;
 export const FILMS_V2_COLUMNS: readonly string[] = [
   "№",
@@ -98,12 +98,14 @@ export type FilmsPageType =
   | "films_news"
   | "films_category"
   | "films_homepage"
-  | "films_comment";
+  | "films_comment"
+  | "films_v2";
 export const FILMS_PAGE_TYPES: readonly FilmsPageType[] = [
   "films_news",
   "films_category",
   "films_homepage",
   "films_comment",
+  "films_v2",
 ];
 export function isFilmsPageType(v: string | null | undefined): v is FilmsPageType {
   return (FILMS_PAGE_TYPES as readonly string[]).includes(v ?? "");
@@ -119,6 +121,8 @@ export const FILMS_OPERATIONS: Record<FilmsPageType, readonly PublishOperation[]
   // The homepage can only be updated (there is exactly one per site).
   films_homepage: ["update"],
   films_comment: ["create"],
+  // Films + serials (V2): the import supports all three.
+  films_v2: ["create", "update", "upsert"],
 };
 
 /** Author/Comment pairs the comment mapping offers (COMMENT_PAIRS backend). */
@@ -165,6 +169,8 @@ export const FILMS_FIELDS: Record<
       { key: `comment_${i + 1}`, label: `Comment ${i + 1}` },
     ]).flat(),
   ],
+  // No mapping slots: the table's own columns are sent (filmsV2AutoMap).
+  films_v2: [],
 };
 
 /** The endpoints a 'match' run posts to — Create and Update hit different

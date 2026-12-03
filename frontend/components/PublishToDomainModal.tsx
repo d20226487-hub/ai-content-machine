@@ -103,11 +103,7 @@ export function PublishToDomainModal({
         setFleetEmpty(r.items.length === 0);
         // Films sites aren't single-publish targets (they take table rows),
         // so a Films-first fleet keeps the WordPress default.
-        if (
-          r.items.length > 0 &&
-          r.items[0].cms_type !== "films" &&
-          r.items[0].cms_type !== "films_v2"
-        ) {
+        if (r.items.length > 0 && r.items[0].cms_type !== "films") {
           setCmsType(r.items[0].cms_type);
         }
       })

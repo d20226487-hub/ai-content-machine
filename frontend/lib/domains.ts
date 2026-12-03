@@ -1,6 +1,6 @@
 import { api, getToken } from "@/lib/api";
 
-export type CmsType = "wordpress" | "custom" | "films" | "films_v2";
+export type CmsType = "wordpress" | "custom" | "films";
 export type AuthType =
   | "wp_app_password"
   | "bearer"
@@ -342,7 +342,7 @@ export function bulkAddSimpleDomains(
   text: string,
   updateExisting = false,
   folderId: number | null = null,
-  cmsType: "custom" | "films" | "films_v2" = "custom",
+  cmsType: "custom" | "films" = "custom",
 ): Promise<SimpleDomainImportResult> {
   return api<SimpleDomainImportResult>("/domains/bulk-simple", {
     method: "POST",

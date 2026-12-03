@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from app.cms.base import CmsClient
 from app.cms.custom import CustomCmsClient
-from app.cms.films import NEWS as FILMS_NEWS, FilmsClient
+from app.cms.films import NEWS as FILMS_NEWS, V2 as FILMS_V2, FilmsClient
 from app.cms.films_v2 import FilmsV2Client
 from app.cms.wordpress import WordPressClient
 from app.core.crypto import decrypt
@@ -64,17 +64,17 @@ def get_cms_client(
             ),
         )
 
+    if domain.cms_type == "films" and page_type == FILMS_V2:
+        return FilmsV2Client(
+            base_url=domain.base_url, credentials=creds, operation=operation
+        )
+
     if domain.cms_type == "films":
         return FilmsClient(
             base_url=domain.base_url,
             credentials=creds,
             page_type=page_type or FILMS_NEWS,
             operation=operation,
-        )
-
-    if domain.cms_type == "films_v2":
-        return FilmsV2Client(
-            base_url=domain.base_url, credentials=creds, operation=operation
         )
 
     raise UnsupportedCms(f"cms_type {domain.cms_type!r} is not supported")

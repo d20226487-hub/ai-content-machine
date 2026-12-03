@@ -41,6 +41,7 @@ export function FilmsPanel({
     films_category: t("bulkPub.filmsCategory"),
     films_homepage: t("bulkPub.filmsHomepage"),
     films_comment: t("bulkPub.filmsComment"),
+    films_v2: t("bulkPub.filmsV2"),
   };
   const opLabel: Record<PublishOperation, string> = {
     create: t("bulkPub.opCreate"),
@@ -57,6 +58,12 @@ export function FilmsPanel({
     films_category: t("bulkPub.filmsCategoryHint"),
     films_homepage: t("bulkPub.filmsHomepageHint"),
     films_comment: t("bulkPub.filmsCommentHint"),
+    films_v2:
+      operation === "create"
+        ? t("bulkPub.filmsV2CreateHint")
+        : operation === "update"
+        ? t("bulkPub.filmsV2UpdateHint")
+        : t("bulkPub.filmsV2UpsertHint"),
   };
 
   return (

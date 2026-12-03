@@ -127,3 +127,27 @@ async def test_publish_skip_reason(monkeypatch):
     c.operation = "update"
     r = await c.publish_post(fields={"kinopoisk_id": "1", "Название": "X"})
     assert not r.ok and "not found by KP ID or title" in r.error
+
+
+def test_v2_is_a_films_page_type():
+    """V2 runs on ordinary Films sites: same page-type family, all operations."""
+    from app.cms.films import PAGE_TYPES, SUPPORTED_OPERATIONS, is_films_page_type
+
+    assert is_films_page_type("films_v2") and "films_v2" in PAGE_TYPES
+    assert SUPPORTED_OPERATIONS["films_v2"] == ("create", "update", "upsert")
+
+
+def test_registry_routes_v2_runs_on_films_sites():
+    from types import SimpleNamespace
+
+    from app.cms.films import FilmsClient
+    from app.cms.registry import get_cms_client
+
+    domain = SimpleNamespace(
+        cms_type="films", base_url="https://lordfilmru.click",
+        credentials_encrypted=None, auth_type="basic_auth",
+    )
+    v2 = get_cms_client(domain, page_type="films_v2", operation="update")
+    assert isinstance(v2, FilmsV2Client) and v2.operation == "update"
+    news = get_cms_client(domain, page_type="films_news", operation="update")
+    assert type(news) is FilmsClient
