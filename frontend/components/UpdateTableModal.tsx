@@ -2,6 +2,7 @@
 
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 
+import { ColumnOrderPanel } from "@/components/ColumnOrderPanel";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Modal } from "@/components/Modal";
 import { useT } from "@/lib/i18n-context";
@@ -31,7 +32,9 @@ interface Props {
 
 export function UpdateTableModal({ tableId, columns, onClose, onUpdated }: Props) {
   const { t } = useT();
-  const [source, setSource] = useState<"file" | "paste">("file");
+  // «Изменить порядок» is the first tab and opens by default; the other two
+  // update cell values from a file or a paste.
+  const [source, setSource] = useState<"order" | "file" | "paste">("order");
   const [delimiter, setDelimiter] = useState(","); // file mode only
   // Paste defaults to Tab: Excel/Sheets copy tab-separated, so a single column
   // of values that contain commas/semicolons stays in ONE column instead of
@@ -187,10 +190,10 @@ export function UpdateTableModal({ tableId, columns, onClose, onUpdated }: Props
   return (
     <Modal onClose={onClose} size="max-w-3xl">
       <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
-        {t("updateTable.title")}
+        {source === "order" ? t("libraryTable.updateTable") : t("updateTable.title")}
       </h2>
       <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-        {t("updateTable.subtitle")}
+        {source === "order" ? t("columnOrder.subtitle") : t("updateTable.subtitle")}
       </p>
 
       {result ? (
@@ -226,7 +229,7 @@ export function UpdateTableModal({ tableId, columns, onClose, onUpdated }: Props
         <div className="mt-5 space-y-4">
           {/* source: file vs paste */}
           <div className="inline-flex rounded-md border border-neutral-300 p-0.5 text-xs dark:border-neutral-700">
-            {(["file", "paste"] as const).map((s) => (
+            {(["order", "file", "paste"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -238,13 +241,30 @@ export function UpdateTableModal({ tableId, columns, onClose, onUpdated }: Props
                     : "text-neutral-600 dark:text-neutral-300")
                 }
               >
-                {s === "file"
+                {s === "order"
+                  ? t("columnOrder.tab")
+                  : s === "file"
                   ? t("updateTable.sourceFile")
                   : t("updateTable.sourcePaste")}
               </button>
             ))}
           </div>
 
+          {source === "order" && (
+            <ColumnOrderPanel
+              tableId={tableId}
+              columns={columns}
+              onSaved={() => {
+                onUpdated();
+                onClose();
+              }}
+              onCancel={onClose}
+            />
+          )}
+
+          {/* file / paste: update cell values (hidden on «Изменить порядок») */}
+          {source !== "order" && (
+          <>
           {source === "file" ? (
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
               <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300">
@@ -508,6 +528,8 @@ export function UpdateTableModal({ tableId, columns, onClose, onUpdated }: Props
                 : t("updateTable.updateBtn", { n: mappings.length })}
             </button>
           </div>
+          </>
+          )}
         </div>
       )}
     </Modal>

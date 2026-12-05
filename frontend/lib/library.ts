@@ -244,6 +244,14 @@ export function addColumn(tableId: number, p: CreateColumnPayload): Promise<Bulk
   });
 }
 
+/** Rearrange columns: every column id of the table, in the new left-to-right order. */
+export function reorderColumns(tableId: number, columnIds: number[]): Promise<BulkColumn[]> {
+  return api<BulkColumn[]>(`/library/tables/${tableId}/columns/order`, {
+    method: "PUT",
+    body: { column_ids: columnIds },
+  });
+}
+
 export interface UpdateColumnPayload {
   name?: string;
   kind?: ColumnKind;

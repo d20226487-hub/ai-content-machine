@@ -47,6 +47,12 @@ class ColumnCreate(BaseModel):
     grounding: GroundingSource | None = None
 
 
+class ColumnOrder(BaseModel):
+    """New left-to-right order: every column id of the table, exactly once."""
+
+    column_ids: list[int] = Field(min_length=1, max_length=5000)
+
+
 class ColumnUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     kind: ColumnKind | None = None

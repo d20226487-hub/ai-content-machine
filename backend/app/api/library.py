@@ -78,6 +78,7 @@ from app.schemas.bulk import (
     ColumnCostRead,
     ColumnGenHealthRead,
     ColumnCreate,
+    ColumnOrder,
     ColumnRead,
     ColumnUpdate,
     ColumnValuesResponse,
@@ -1481,6 +1482,44 @@ async def add_column(
     await db.commit()
     await db.refresh(col)
     return ColumnRead.model_validate(col)
+
+
+@router.put("/tables/{table_id}/columns/order", response_model=list[ColumnRead])
+async def reorder_columns(
+    table_id: int,
+    payload: ColumnOrder,
+    actor: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[ColumnRead]:
+    """Rearrange a table's columns («Обновить таблицу → Изменить порядок»).
+
+    ``column_ids`` must list every column of the table exactly once — a stale
+    list (a column added or deleted meanwhile) is refused rather than guessed.
+    Only positions change: cells, prompts and variable maps reference columns
+    by id, so nothing else moves.
+    """
+    t = await _get_owned_table_or_404(db, table_id, actor)
+    cols = (
+        await db.execute(select(BulkTableColumn).where(BulkTableColumn.table_id == t.id))
+    ).scalars().all()
+    by_id = {c.id: c for c in cols}
+    ids = payload.column_ids
+    if len(ids) != len(set(ids)) or set(ids) != set(by_id):
+        raise HTTPException(
+            status_code=400,
+            detail="The column list doesn't match the table's columns — it may have "
+            "changed meanwhile. Reload the page and try again.",
+        )
+    # Two passes: (table_id, position) is unique, so park every column on a
+    # distinct negative position first, then write the final 0..n-1.
+    for i, cid in enumerate(ids):
+        by_id[cid].position = -(i + 1)
+    await db.flush()
+    for i, cid in enumerate(ids):
+        by_id[cid].position = i
+    await _bump_table_updated(db, t.id)
+    await db.commit()
+    return [ColumnRead.model_validate(by_id[cid]) for cid in ids]
 
 
 @router.patch("/tables/{table_id}/columns/{column_id}", response_model=ColumnRead)
