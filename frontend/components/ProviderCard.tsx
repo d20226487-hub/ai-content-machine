@@ -29,6 +29,8 @@ interface VertexFormState {
   location: string;
   /** Optional: where Claude calls go. Empty = same as `location`. */
   claude_location: string;
+  /** Optional: where Gemini calls go. Empty = same as `location`. */
+  gemini_location: string;
   service_account_json: string; // textarea input; never round-trips from server
 }
 
@@ -64,6 +66,7 @@ export function ProviderCard({
     project_id: provider.extra_config_public?.project_id ?? "",
     location: provider.extra_config_public?.location ?? "",
     claude_location: provider.extra_config_public?.claude_location ?? "",
+    gemini_location: provider.extra_config_public?.gemini_location ?? "",
     service_account_json: "",
   });
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -118,6 +121,11 @@ export function ProviderCard({
           // "" clears it server-side → Claude falls back to `location`.
           extraPatch.claude_location = vertex.claude_location.trim();
         }
+        const pubGeminiLocation = provider.extra_config_public?.gemini_location ?? "";
+        if (vertex.gemini_location !== pubGeminiLocation) {
+          // "" clears it server-side → Gemini falls back to `location`.
+          extraPatch.gemini_location = vertex.gemini_location.trim();
+        }
         if (vertex.service_account_json.trim()) {
           extraPatch.service_account_json = vertex.service_account_json.trim();
         }
@@ -133,6 +141,7 @@ export function ProviderCard({
           project_id: next.extra_config_public?.project_id ?? "",
           location: next.extra_config_public?.location ?? "",
           claude_location: next.extra_config_public?.claude_location ?? "",
+          gemini_location: next.extra_config_public?.gemini_location ?? "",
           service_account_json: "",
         });
       }
@@ -151,7 +160,7 @@ export function ProviderCard({
     try {
       const next = await updateProvider(provider.code, { extra_config: {} });
       onUpdated(next);
-      setVertex({ project_id: "", location: "", claude_location: "", service_account_json: "" });
+      setVertex({ project_id: "", location: "", claude_location: "", gemini_location: "", service_account_json: "" });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("settings.clearKeyFailed"));
     } finally {
@@ -350,7 +359,21 @@ export function ProviderCard({
                 className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500 dark:border-neutral-700 dark:bg-neutral-900"
               />
             </label>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 sm:col-span-2">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300">
+              {t("settings.vertexGeminiLocation")}
+              <input
+                type="text"
+                value={vertex.gemini_location}
+                onChange={(e) => setVertex((v) => ({ ...v, gemini_location: e.target.value }))}
+                placeholder={vertex.location || "global"}
+                data-testid="vertex-gemini-location"
+                className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500 dark:border-neutral-700 dark:bg-neutral-900"
+              />
+              <span className="mt-1 block text-xs font-normal text-neutral-500 dark:text-neutral-400">
+                {t("settings.vertexGeminiLocationHint")}
+              </span>
+            </label>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300">
               {t("settings.vertexClaudeLocation")}
               <input
                 type="text"
@@ -358,7 +381,7 @@ export function ProviderCard({
                 onChange={(e) => setVertex((v) => ({ ...v, claude_location: e.target.value }))}
                 placeholder={vertex.location || "global"}
                 data-testid="vertex-claude-location"
-                className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 sm:max-w-xs"
+                className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500 dark:border-neutral-700 dark:bg-neutral-900"
               />
               <span className="mt-1 block text-xs font-normal text-neutral-500 dark:text-neutral-400">
                 {t("settings.vertexClaudeLocationHint")}

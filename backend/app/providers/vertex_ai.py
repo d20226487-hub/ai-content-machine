@@ -26,6 +26,9 @@ Two auth modes, auto-picked based on which credentials are configured:
      Claude can use its own ``claude_location``: a project isn't tied to a
      region, every request names one, and Claude isn't offered everywhere
      Gemini is (e.g. europe-west3 has Gemini only). Empty = ``location``.
+     Gemini likewise has ``gemini_location`` — new and preview Gemini models
+     often appear on ``global`` (or us-central1) before other regions.
+     Empty = ``location``.
 
   2. Vertex Express (API key) — ``api_key`` is set. We POST against the
      global ``aiplatform.googleapis.com`` endpoint with ``?key=...``. No
@@ -388,7 +391,12 @@ class VertexAIProvider(BaseProvider):
         self, sa_json: str, model: str
     ) -> tuple[str, dict[str, str], dict[str, str]]:
         project_id = (self.extra_config.get("project_id") or "").strip()
-        location = (self.extra_config.get("location") or "").strip()
+        # Gemini may use its own location (e.g. "global" for models not yet
+        # offered in the project's usual region); fall back to the shared one.
+        location = (
+            (self.extra_config.get("gemini_location") or "").strip()
+            or (self.extra_config.get("location") or "").strip()
+        )
         if not project_id:
             raise ProviderError(
                 "Vertex AI: project_id is required when using service-account JSON. "

@@ -31,7 +31,8 @@
 
 - **Service-account JSON (рекомендуется для прода)** — нужны три поля:
   - **GCP project ID** — например, `my-content-project-123`.
-  - **Location** — регион aiplatform, например `us-central1` или `europe-west4`.
+  - **Location** — регион aiplatform, например `us-central1` или `europe-west4` (или `global`).
+  - **Регион для Gemini / Регион для Claude** (необязательно) — свой регион для моделей Gemini и для моделей Claude; пусто — используется Location. Нужны, когда модель есть не во всех регионах: Claude нет, например, в europe-west3, а новые и preview-модели Gemini часто сначала доступны только в `global`. Если модель отвечает 404 «не найдена», хотя точно существует, укажите для неё `global`.
   - **Service-account JSON** — целиком вставьте JSON, скачанный из GCP Console (IAM → Service Accounts → Keys → Add Key). У сервисного аккаунта должна быть роль **Vertex AI User** на проекте.
   Бэкенд минтит OAuth2 access-token и обращается к региональному `{location}-aiplatform.googleapis.com`. Полная квота тарифа, без ограничений Express.
 - **Vertex Express (API-ключ)** — заполните **только** обычное поле API key выше; project_id, location и SA JSON оставьте пустыми. Бэкенд пойдёт на глобальный `aiplatform.googleapis.com/?key=…`. Удобно для пробы, но квоты тугие.

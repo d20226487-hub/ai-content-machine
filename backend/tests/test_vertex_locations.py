@@ -112,3 +112,29 @@ def test_claude_uses_its_own_location():
 
 def test_claude_falls_back_to_the_shared_location():
     assert _claude_region(location="us-east5") == "us-east5"
+
+
+def _gemini_url_with(**extra) -> str:
+    p = _provider(**extra)
+    with patch("app.providers.vertex_ai._mint_vertex_access_token", return_value="tok"):
+        url, _headers, _params = p._sa_target("{}", "gemini-3-flash")
+    return url
+
+
+def test_gemini_location_overrides_main_location():
+    """New/preview Gemini models may be global-only: gemini_location wins."""
+    url = _gemini_url_with(location="europe-west3", gemini_location="global")
+    assert url == (
+        "https://aiplatform.googleapis.com/v1/projects/proj/locations/global/"
+        "publishers/google/models/gemini-3-flash:generateContent"
+    )
+
+
+def test_empty_gemini_location_falls_back():
+    url = _gemini_url_with(location="europe-west3", gemini_location="  ")
+    assert url.startswith("https://europe-west3-aiplatform.googleapis.com/v1/projects/proj/locations/europe-west3/")
+
+
+def test_gemini_location_alone_is_enough():
+    url = _gemini_url_with(gemini_location="us-central1")
+    assert "/locations/us-central1/" in url and url.startswith("https://us-central1-aiplatform.googleapis.com/")
