@@ -37,6 +37,8 @@ def test_allowed_columns_match_sample_csv():
         ("KINOPOISK_ID", "kinopoisk_id"),
         ("Kinopoisk ID", "kinopoisk_id"),
         ("Длительность,  мин", "Длительность, мин"),
+        ("Режиссёр", "Режиссер"),
+        ("АКТЁРЫ", "Актеры"),
         ("Сайт", None),
         ("SEO text", None),
     ],

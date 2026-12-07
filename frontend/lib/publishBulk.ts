@@ -54,7 +54,8 @@ const FILMS_V2_ALIASES: Record<string, string> = {
   "kinopoisk id": "kinopoisk_id",
   "kp id": "kinopoisk_id",
 };
-const normV2 = (n: string) => n.split(/\s+/).filter(Boolean).join(" ").toLocaleLowerCase();
+// Case, extra spaces and ё/е don't matter (mirrors _norm in films_v2.py).
+const normV2 = (n: string) => n.split(/\s+/).filter(Boolean).join(" ").toLocaleLowerCase().replace(/ё/g, "е");
 const FILMS_V2_CANON = new Map<string, string>([
   ...FILMS_V2_COLUMNS.map((c) => [normV2(c), c] as [string, string]),
   ...Object.entries(FILMS_V2_ALIASES).map(([k, v]) => [normV2(k), v] as [string, string]),

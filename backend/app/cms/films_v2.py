@@ -71,7 +71,8 @@ _MODE = {
 
 
 def _norm(name: str) -> str:
-    return " ".join((name or "").split()).casefold()
+    # Case, extra spaces and ё/е don't matter: «Режиссёр» = «Режиссер».
+    return " ".join((name or "").split()).casefold().replace("ё", "е")
 
 
 _CANONICAL = {_norm(c): c for c in ALLOWED_COLUMNS}
