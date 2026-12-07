@@ -17,10 +17,11 @@ from app.cms.films_v2 import (
     canonical_column,
 )
 
-# The developer's sample CSV header (kp-check-…-test-film.csv).
+# The developer's sample CSV header (kp-check-…-test-film.csv), plus «Подборки»
+# (split out of «Жанры» by the developer later).
 SAMPLE_HEADER = [
     "№", "kinopoisk_id", "Название", "Оригинальное название", "Год", "Рейтинг КП",
-    "Рейтинг IMDb", "Тип", "Жанры", "Страны", "Премьера", "IMDb ID", "Возраст",
+    "Рейтинг IMDb", "Тип", "Жанры", "Подборки", "Страны", "Премьера", "IMDb ID", "Возраст",
     "Длительность, мин", "Описание", "Постер (малый)", "Постер", "Режиссер", "Актеры",
 ]
 
@@ -162,3 +163,14 @@ def test_registry_routes_v2_runs_on_films_sites():
     assert isinstance(v2, FilmsV2Client) and v2.operation == "update"
     news = get_cms_client(domain, page_type="films_news", operation="update")
     assert type(news) is FilmsClient
+
+
+def test_podborki_sent_separately_from_genres():
+    form, csv_text, _ = build_request("update", {
+        "kinopoisk_id": "5437088", "Название": "Мандалорец и Грогу", "Тип": "Фильм",
+        "Жанры": "фантастика, боевик", "Подборки": "12, Фильмы про космос",
+    })
+    header, row = csv_text.strip().split("\n")
+    assert header == "kinopoisk_id,Название,Тип,Жанры,Подборки"
+    assert row.endswith('"фантастика, боевик","12, Фильмы про космос"')
+    assert canonical_column("  подборки ") == "Подборки"

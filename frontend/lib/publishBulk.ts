@@ -36,6 +36,7 @@ export const FILMS_V2_COLUMNS: readonly string[] = [
   "Рейтинг IMDb",
   "Тип",
   "Жанры",
+  "Подборки",
   "Страны",
   "Премьера",
   "IMDb ID",
