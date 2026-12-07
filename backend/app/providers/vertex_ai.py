@@ -55,6 +55,12 @@ from app.providers.base import (
     ProviderError,
     gemini_completion_tokens,
 )
+from app.providers.gemini_common import (
+    GEMINI_HTTP_TIMEOUT,
+    accepts_thinking_budget,
+    is_thinking_budget_rejection,
+    remember_no_thinking_budget,
+)
 
 
 # Process-level cache. Keyed by the SA's client_email so swapping the SA
@@ -194,8 +200,9 @@ class VertexAIProvider(BaseProvider):
             # On Gemini 2.5, thinking tokens are billed against maxOutputTokens,
             # so leaving thinking dynamic silently eats the answer's allowance.
             # Only emitted when explicitly configured — never guessed — because
-            # the thinking knobs differ across Gemini generations.
-            if params.thinking_budget is not None:
+            # the thinking knobs differ across Gemini generations. gemini-4
+            # rejects a budget ("use thinking level"), so it's left out there.
+            if params.thinking_budget is not None and accepts_thinking_budget(chosen_model):
                 gen_config["thinkingConfig"] = {
                     "thinkingBudget": params.thinking_budget
                 }
@@ -229,13 +236,27 @@ class VertexAIProvider(BaseProvider):
                 "configured. Set one in Settings → Google Vertex AI."
             )
 
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=GEMINI_HTTP_TIMEOUT) as client:
             try:
                 resp = await client.post(
                     url, params=params_qs, headers=headers, json=body
                 )
+                # A model we didn't know about refuses thinkingBudget: drop it,
+                # remember the model, and retry once.
+                if "thinkingConfig" in gen_config and is_thinking_budget_rejection(
+                    resp.status_code, resp.text
+                ):
+                    remember_no_thinking_budget(chosen_model)
+                    gen_config.pop("thinkingConfig")
+                    if not gen_config:
+                        body.pop("generationConfig", None)
+                    resp = await client.post(
+                        url, params=params_qs, headers=headers, json=body
+                    )
             except httpx.HTTPError as e:
-                raise ProviderError(f"Network error calling Vertex AI: {e}") from e
+                raise ProviderError(
+                    f"Network error calling Vertex AI: {type(e).__name__}: {e}"
+                ) from e
 
         if resp.status_code >= 400:
             raise ProviderError(
